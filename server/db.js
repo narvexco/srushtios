@@ -252,16 +252,16 @@ if (staffCount === 0) {
 
 /* seed WhatsApp template drafts (not submitted to Meta; approved stays 0) */
 const TEMPLATES = [
-  ['appointment_received', 'utility', 'Hello {{1}}, your appointment request {{2}} for {{3}} at Click Srushti Clinic is received. Your slot is NOT confirmed until the clinic replies here.'],
+  ['appointment_received', 'utility', 'Hello {{1}}, your appointment request {{2}} for {{3}} at Srushti Clinic is received. Your slot is NOT confirmed until the clinic replies here.'],
   ['consultation_request_received', 'utility', 'Hello {{1}}, we received consultation request {{2}}. Your availability: {{3}}. The clinic will contact you with an appointment time.'],
-  ['appointment_confirmed', 'utility', 'Hello {{1}}, your appointment at Click Srushti Clinic is CONFIRMED for {{2}} at {{3}}. Ref {{4}}. Reply RESCHEDULE or CANCEL if needed.'],
-  ['appointment_reminder_24h', 'utility', 'Reminder: your appointment at Click Srushti Clinic is tomorrow, {{1}} at {{2}}. Ref {{3}}.'],
-  ['appointment_reminder_2h', 'utility', 'Reminder: your appointment at Click Srushti Clinic is in about 2 hours ({{1}}, {{2}}). Ref {{3}}.'],
+  ['appointment_confirmed', 'utility', 'Hello {{1}}, your appointment at Srushti Clinic is CONFIRMED for {{2}} at {{3}}. Ref {{4}}. Reply RESCHEDULE or CANCEL if needed.'],
+  ['appointment_reminder_24h', 'utility', 'Reminder: your appointment at Srushti Clinic is tomorrow, {{1}} at {{2}}. Ref {{3}}.'],
+  ['appointment_reminder_2h', 'utility', 'Reminder: your appointment at Srushti Clinic is in about 2 hours ({{1}}, {{2}}). Ref {{3}}.'],
   ['appointment_rescheduled', 'utility', 'Hello {{1}}, your appointment {{2}} has been moved to {{3}} at {{4}} (subject to clinic confirmation).'],
   ['appointment_cancelled', 'utility', 'Hello {{1}}, your appointment {{2}} for {{3}} at {{4}} has been cancelled. Message us to book a new slot.'],
   ['aftercare_general', 'utility', 'Hello {{1}}, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.'],
   ['next_sitting_reminder', 'utility', 'Hello {{1}}, it is time to plan your next sitting ({{2}}). Reply BOOK to choose a slot.'],
-  ['feedback_request', 'utility', 'Hello {{1}}, thank you for visiting Click Srushti Clinic. We would value your feedback. Reply with your experience — we only publish reviews with your written permission.'],
+  ['feedback_request', 'utility', 'Hello {{1}}, thank you for visiting Srushti Clinic. We would value your feedback. Reply with your experience — we only publish reviews with your written permission.'],
   ['doctor_new_booking', 'utility', 'New appointment request {{1}}: {{2}}, {{3}}, concern {{4}}, preferred {{5}} {{6}}. Source: {{7}}. Open admin to confirm.']
 ];
 for (const [name, cat, body] of TEMPLATES) {

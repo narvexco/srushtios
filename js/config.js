@@ -19,10 +19,10 @@ window.CS_CONFIG = {
   },
 
   clinic: {
-    name: 'Click Srushti Clinic',
+    name: 'Srushti Clinic',
     doctor: 'Dr. Sejal More',
     credentials: 'BAMS',
-    role: 'Founder, Click Srushti',
+    role: 'Founder, Srushti Clinic',
     domain: '',            /* [[DOMAIN]] e.g. https://clicksrushti.in */
     whatsapp: '918421441704', /* supplied by the clinic: 8421441704 (India, +91) — same number for phone + WhatsApp */
     phone: '+91 84214 41704', /* supplied by the clinic */
@@ -52,7 +52,7 @@ window.CS_CONFIG = {
       { labelKey: 'journey.degree', value: '[[DEGREE — e.g. BAMS]]', meta: '[[COLLEGE]] · [[YEAR]]' },
       { labelKey: 'journey.training', value: '[[TRAINING — institution, focus and year]]', meta: '' },
       { labelKey: 'journey.experience', value: '[[EXPERIENCE — roles, places and years]]', meta: '' },
-      { labelKey: 'journey.clinic', value: '[[CLINIC OPENING YEAR]]', meta: 'Click Srushti Clinic' }
+      { labelKey: 'journey.clinic', value: '[[CLINIC OPENING YEAR]]', meta: 'Srushti Clinic' }
     ],
 
     /* General process overview, not a promise of outcome. Needs Dr. Sejal's sign-off. */

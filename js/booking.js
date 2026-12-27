@@ -221,7 +221,7 @@
     pass.innerHTML =
       '<div class="pass-top">' +
         '<span class="pass-status"><span class="pulse" aria-hidden="true"></span>' + escF(t(online ? 'pass.status' : 'pass.statusOffline')) + '</span>' +
-        '<span class="pass-brand">Click <em>Srushti</em></span>' +
+        '<span class="pass-brand">Srushti <em>Clinic</em></span>' +
       '</div>' +
       '<h3 class="pass-title" tabindex="-1" id="passTitle">' + escF(t(online ? 'pass.title' : 'pass.titleOffline')) + '</h3>' +
       (ref ? '<dl class="pass-refbox"><div><dt>' + escF(t('pass.ref')) + '</dt><dd id="passRefVal">' + escF(ref) + '</dd></div>' +

@@ -64,7 +64,7 @@ const server = http.createServer((req, res) => {
 
   fs.stat(file, (err, stat) => {
     if (err || !stat.isFile()) {
-      const body = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>404 — Click Srushti preview</title>' +
+      const body = '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>404 — Srushti Clinic preview</title>' +
         '<body style="font-family:system-ui;padding:48px;background:#fbf8f3;color:#17324d">' +
         '<h1 style="font-family:Georgia,serif;font-weight:400">404 — not found</h1>' +
         '<p>No file at <code>' + pathname.replace(/[<>&]/g, '') + '</code>.</p>' +
@@ -98,6 +98,6 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log('Click Srushti preview running at http://' + HOST + ':' + PORT + '/');
+  console.log('Srushti Clinic preview running at http://' + HOST + ':' + PORT + '/');
   console.log('Press Ctrl+C to stop.');
 });

@@ -312,9 +312,9 @@ async function finishChatBooking(session, state, draft, lang, meta) {
   }
   const a = res.appointment;
   const w = waInfo();
-  const msg = L(lang, 'Hello Click Srushti Clinic, this is ' + a.name + '. My appointment request reference is ' + a.ref + ' for ' + prettyDate(a.date, lang) + ' at ' + appts.timeLabel(a.time) + '.',
-    'नमस्ते क्लिक सृष्टि क्लिनिक, मैं ' + a.name + '। मेरा अपॉइंटमेंट अनुरोध संदर्भ ' + a.ref + ' है, ' + prettyDate(a.date, lang) + ' को ' + appts.timeLabel(a.time) + ' के लिए।',
-    'नमस्कार क्लिक सृष्टी क्लिनिक, मी ' + a.name + '. माझा अपॉइंटमेंट विनंती संदर्भ ' + a.ref + ' आहे, ' + prettyDate(a.date, lang) + ' रोजी ' + appts.timeLabel(a.time) + ' साठी.');
+  const msg = L(lang, 'Hello Srushti Clinic, this is ' + a.name + '. My appointment request reference is ' + a.ref + ' for ' + prettyDate(a.date, lang) + ' at ' + appts.timeLabel(a.time) + '.',
+    'नमस्ते Srushti Clinic, मैं ' + a.name + '। मेरा अपॉइंटमेंट अनुरोध संदर्भ ' + a.ref + ' है, ' + prettyDate(a.date, lang) + ' को ' + appts.timeLabel(a.time) + ' के लिए।',
+    'नमस्कार Srushti Clinic, मी ' + a.name + '. माझा अपॉइंटमेंट विनंती संदर्भ ' + a.ref + ' आहे, ' + prettyDate(a.date, lang) + ' रोजी ' + appts.timeLabel(a.time) + ' साठी.');
   state.flow = null; state.step = null; state.draft = null;
   state.lastRef = a.ref; state.phone = a.phone; state.name = a.name;
   return {

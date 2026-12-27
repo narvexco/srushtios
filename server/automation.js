@@ -74,7 +74,7 @@ function appointmentData(a) {
 async function test() {
   const c = config();
   if (!c.enabled || !c.configured) return { ok: false, error: 'Save a webhook URL and enable n8n first.' };
-  return publish('integration.test', { message: 'Click Srushti test event. No patient data is included.' });
+  return publish('integration.test', { message: 'Srushti Clinic test event. No patient data is included.' });
 }
 
 module.exports = { config, safeWebhookUrl, publish, appointmentData, test };

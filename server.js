@@ -275,8 +275,8 @@ async function apiCreateAppointment(req, res) {
   const cfg = siteConfig();
   const waDigits = wa.toWaNumber((cfg.clinic && cfg.clinic.whatsapp) || '918421441704');
   const msg = requestType === 'availability'
-    ? 'Hello Click Srushti Clinic, this is ' + a.name + '. I sent consultation request ' + a.ref + '. I am generally available: ' + a.availability + '. Please let me know an open consultation time.'
-    : 'Hello Click Srushti Clinic, this is ' + a.name + '. My appointment request reference is ' + a.ref + ' for ' + slots.prettyDate(a.date, 'en-IN') + ' at ' + appts.timeLabel(a.time) + '.';
+    ? 'Hello Srushti Clinic, this is ' + a.name + '. I sent consultation request ' + a.ref + '. I am generally available: ' + a.availability + '. Please let me know an open consultation time.'
+    : 'Hello Srushti Clinic, this is ' + a.name + '. My appointment request reference is ' + a.ref + ' for ' + slots.prettyDate(a.date, 'en-IN') + ' at ' + appts.timeLabel(a.time) + '.';
   const doctorNote = resv.notifications.find((n) => n.recipient === 'clinic');
   sendJson(res, 201, {
     ok: true, ref: a.ref, status: a.status,
@@ -304,7 +304,7 @@ async function apiChat(req, res) {
   const cfg = siteConfig();
   const waDigits = wa.toWaNumber((cfg.clinic && cfg.clinic.whatsapp) || '918421441704');
   const last = out.replies[out.replies.length - 1] || {};
-  const waText = last.waText || 'Hello Click Srushti Clinic, I have a question from the website.';
+  const waText = last.waText || 'Hello Srushti Clinic, I have a question from the website.';
   sendJson(res, 200, {
     ok: true, sessionId: out.sessionId, replies: out.replies.map((r) => ({ text: r.text, actions: r.actions || [] })),
     appointment: out.appointment || null, state: out.state,
@@ -698,7 +698,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname.indexOf('/api/') === 0) {
       if (pathname === '/api/health' && method === 'GET') {
-        return sendJson(res, 200, { ok: true, name: 'Click Srushti local server', time: nowIso(), crm: true, whatsapp: wa.status(), scheduleConfigured: getSetting('schedule_configured', '0') === '1' });
+        return sendJson(res, 200, { ok: true, name: 'Srushti Clinic local server', time: nowIso(), crm: true, whatsapp: wa.status(), scheduleConfigured: getSetting('schedule_configured', '0') === '1' });
       }
       if (pathname === '/api/slots' && method === 'GET') return await apiSlots(req, res, url);
       if (pathname === '/api/profile' && method === 'GET') return sendJson(res, 200, { ok: true, profile: doctorProfile() });
@@ -721,7 +721,7 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
     dueAppointmentReminders();
-    console.log('Click Srushti server running:  http://' + HOST + ':' + PORT + '/');
+    console.log('Srushti Clinic server running:  http://' + HOST + ':' + PORT + '/');
     console.log('Admin panel:                   http://' + HOST + ':' + PORT + '/admin');
     console.log('WhatsApp mode:                 ' + wa.cfg().mode + (wa.cfg().cloudConfigured ? '' : ' (outbox — add WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID to send via Cloud API)'));
     adminSeed.initialCredentials.forEach((c) => console.log('One-time admin password for ' + c.username + ': ' + c.password + ' (save it now; change it in Admin → Settings → Password)'));

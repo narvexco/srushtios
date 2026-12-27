@@ -5,8 +5,8 @@
   if (!add) return;
 
   add('en', {
-    'hero.portraitCap': 'Dr. Sejal More · BAMS · Founder, Click Srushti',
-    'hero.portraitAlt': 'Dr. Sejal More, BAMS — Founder of Click Srushti Clinic',
+    'hero.portraitCap': 'Dr. Sejal More · BAMS · Founder, Srushti Clinic',
+    'hero.portraitAlt': 'Dr. Sejal More, BAMS — Founder of Srushti Clinic',
     'prp.stageChip': 'Illustrative 3D',
     'prp.stepLabel': 'Part {n} of 3',
     'prp.hintScroll': 'Scroll slowly through the three parts',
@@ -99,8 +99,8 @@
   });
 
   add('hi', {
-    'hero.portraitCap': 'डॉ. सेजल मोरे · BAMS · संस्थापक, क्लिक सृष्टि',
-    'hero.portraitAlt': 'डॉ. सेजल मोरे, BAMS — क्लिक सृष्टि क्लिनिक की संस्थापक',
+    'hero.portraitCap': 'डॉ. सेजल मोरे · BAMS · संस्थापक, Srushti Clinic',
+    'hero.portraitAlt': 'डॉ. सेजल मोरे, BAMS — Srushti Clinic की संस्थापक',
     'prp.stageChip': 'जानकारी के लिए 3D',
     'prp.stepLabel': 'भाग {n} / 3',
     'prp.hintScroll': 'तीनों भाग धीरे-धीरे देखें',
@@ -191,8 +191,8 @@
   });
 
   add('mr', {
-    'hero.portraitCap': 'डॉ. सेजल मोरे · BAMS · संस्थापक, क्लिक सृष्टी',
-    'hero.portraitAlt': 'डॉ. सेजल मोरे, BAMS — क्लिक सृष्टी क्लिनिकच्या संस्थापक',
+    'hero.portraitCap': 'डॉ. सेजल मोरे · BAMS · संस्थापक, Srushti Clinic',
+    'hero.portraitAlt': 'डॉ. सेजल मोरे, BAMS — Srushti Clinicच्या संस्थापक',
     'prp.stageChip': 'माहितीसाठी 3D',
     'prp.stepLabel': 'भाग {n} / 3',
     'prp.hintScroll': 'तीनही भाग हळूहळू पाहा',

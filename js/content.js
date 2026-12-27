@@ -119,7 +119,7 @@
     var plan = byId('floorPlan'), gallery = byId('clinicGallery'), visit = byId('clinicVisit'), holoNote = byId('holoNote'), holoFrame = byId('holoFrame');
     if (plan && !plan.querySelector('.holo-stage') && !plan.querySelector('.plan-img')) {
       if (real(cfg.assets.floorPlan)) {
-        plan.innerHTML = '<img class="plan-img" src="' + esc(cfg.assets.floorPlan) + '" alt="Illustrative floor plan of Click Srushti Clinic" loading="lazy" decoding="async">';
+        plan.innerHTML = '<img class="plan-img" src="' + esc(cfg.assets.floorPlan) + '" alt="Illustrative floor plan of Srushti Clinic" loading="lazy" decoding="async">';
         if (holoNote) holoNote.hidden = true;
       } else {
         plan.innerHTML =
