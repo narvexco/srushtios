@@ -1,0 +1,10 @@
+data/
+preview/
+assets/source/
+handoff/
+node_modules/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
