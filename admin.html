@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light">
+  <title>Clinic desk · Click Srushti</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="adm">
+  <a class="skip-link" href="#admMain">Skip to main content</a>
+
+  <!-- Sign in -->
+  <section class="adm-login" id="admLogin" aria-labelledby="loginTitle">
+    <form class="adm-login-card" id="loginForm" action="/api/admin/login" method="post" novalidate autocomplete="on">
+      <span class="adm-brand" aria-hidden="true">Click <em>Srushti</em></span>
+      <p class="adm-eyebrow">Clinic desk · staff only</p>
+      <h1 id="loginTitle">Sign in</h1>
+      <p class="adm-sub">Appointment requests, live diary, outbox and chats for Dr. Sejal More&rsquo;s clinic.</p>
+      <p class="adm-alert is-err" id="loginErr" role="alert" hidden></p>
+      <div class="fld">
+        <label for="loginUser">Username</label>
+        <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60">
+      </div>
+      <div class="fld">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" name="password" type="password" autocomplete="current-password" required maxlength="200">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Sign in</button>
+      <p class="adm-fine">Five wrong attempts lock sign-in for 10 minutes. Sessions last 12 hours on this device. This panel is served only on the clinic&rsquo;s local server.</p>
+    <p class="adm-fine" id="loginOffline" hidden>This page needs the clinic server. Start it with <code>node server.js 8125</code> and open <code>http://127.0.0.1:8125/admin</code>.</p>
+    </form>
+  </section>
+
+  <!-- Signed-in shell -->
+  <div class="adm-shell" id="admShell" hidden>
+    <header class="adm-top">
+      <div class="adm-top-in">
+        <a class="adm-brand" href="#overview" data-tab-link="overview">Click <em>Srushti</em> <span class="adm-brand-sub">Clinic desk</span></a>
+        <div class="adm-top-right">
+          <span class="adm-mode" id="waBadge" title="WhatsApp delivery mode">…</span>
+          <span class="adm-staff" id="staffName"></span>
+          <a class="btn btn-sm btn-ghost" href="/api/admin/export?type=appointments" download>Export CSV</a>
+          <button type="button" class="btn btn-sm btn-quiet" id="logoutBtn">Sign out</button>
+        </div>
+      </div>
+      <nav class="adm-tabs" id="admTabs" aria-label="Clinic desk sections">
+        <a href="#overview" data-tab="overview">Overview</a>
+        <a href="#requests" data-tab="requests">Requests</a>
+        <a href="#patients" data-tab="patients">Patients</a>
+        <a href="#outbox" data-tab="outbox">Outbox <span class="adm-count" id="tabOutboxCount" hidden>0</span></a>
+        <a href="#chats" data-tab="chats">Chats</a>
+        <a href="#settings" data-tab="settings">Settings</a>
+        <a href="#audit" data-tab="audit">Audit</a>
+      </nav>
+    </header>
+
+    <div class="adm-banner is-warn" id="scheduleWarn" hidden>
+      <span><strong>Booking days are not active yet.</strong> Confirm the clinic’s working days in <a href="#settings">Settings</a> before staff book an available slot.</span>
+    </div>
+    <div class="adm-banner is-err" id="cloudWarn" hidden></div>
+
+    <main class="adm-main" id="admMain" tabindex="-1">
+
+      <!-- ============ Overview ============ -->
+      <section class="adm-view" id="view-overview" data-view="overview" aria-labelledby="hOverview" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Today at a glance</p>
+            <h1 id="hOverview">Overview</h1>
+          </div>
+          <div class="adm-tools">
+            <label class="adm-inline-lbl" for="ovDate">Diary date</label>
+            <input type="date" id="ovDate" class="inp inp-date">
+            <button type="button" class="btn btn-sm btn-ghost" id="ovRefresh">Refresh</button>
+          </div>
+        </div>
+        <div id="ovBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Requests ============ -->
+      <section class="adm-view" id="view-requests" data-view="requests" aria-labelledby="hRequests" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Appointment requests</p>
+            <h1 id="hRequests">Requests</h1>
+          </div>
+          <div class="adm-tools">
+            <button type="button" class="btn btn-sm btn-primary" id="rqNew">＋ New booking</button>
+          </div>
+        </div>
+        <form class="adm-filters" id="rqFilters" role="search" aria-label="Filter requests">
+          <div class="fld fld-inline">
+            <label for="rqQ">Search</label>
+            <input type="search" id="rqQ" name="q" placeholder="Name, phone or ref" maxlength="40">
+          </div>
+          <div class="fld fld-inline">
+            <label for="rqStatus">Status</label>
+            <select id="rqStatus" name="status">
+              <option value="">All statuses</option>
+              <option value="new">New (awaiting confirmation)</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="visited">Visited</option>
+              <option value="follow_up">Follow-up</option>
+              <option value="closed">Closed</option>
+              <option value="cancelled">Cancelled</option>
+              <option value="no_show">No show</option>
+            </select>
+          </div>
+          <div class="fld fld-inline">
+            <label for="rqDate">Date</label>
+            <input type="date" id="rqDate" name="date">
+          </div>
+          <button type="submit" class="btn btn-sm btn-ghost">Apply</button>
+          <button type="button" class="btn btn-sm btn-quiet" id="rqClear">Clear</button>
+        </form>
+        <div id="rqBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Patients ============ -->
+      <section class="adm-view" id="view-patients" data-view="patients" aria-labelledby="hPatients" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Patient records</p>
+            <h1 id="hPatients">Patients</h1>
+          </div>
+        </div>
+        <form class="adm-filters" id="ptFilters" role="search" aria-label="Search patients">
+          <div class="fld fld-inline">
+            <label for="ptQ">Search</label>
+            <input type="search" id="ptQ" name="q" placeholder="Name or phone" maxlength="40">
+          </div>
+          <button type="submit" class="btn btn-sm btn-ghost">Search</button>
+          <button type="button" class="btn btn-sm btn-quiet" id="ptClear">Clear</button>
+        </form>
+        <div id="ptBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Outbox ============ -->
+      <section class="adm-view" id="view-outbox" data-view="outbox" aria-labelledby="hOutbox" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">WhatsApp notifications</p>
+            <h1 id="hOutbox">Outbox</h1>
+          </div>
+          <div class="adm-tools">
+            <label class="adm-inline-lbl" for="obStatus">Status</label>
+            <select id="obStatus" class="inp">
+              <option value="">All</option>
+              <option value="queued" selected>Queued</option>
+              <option value="sent">Sent</option>
+              <option value="delivered">Delivered</option>
+              <option value="read">Read</option>
+              <option value="failed">Failed</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-ghost" id="obRefresh">Refresh</button>
+          </div>
+        </div>
+        <div class="adm-banner" id="obMode" role="status"></div>
+        <div id="obBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Chats ============ -->
+      <section class="adm-view" id="view-chats" data-view="chats" aria-labelledby="hChats" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Srushti Assistant transcripts</p>
+            <h1 id="hChats">Chats</h1>
+          </div>
+          <div class="adm-tools">
+            <button type="button" class="btn btn-sm btn-ghost" id="chRefresh">Refresh</button>
+          </div>
+        </div>
+        <p class="adm-note">Medical and price questions are refused in chat and flagged here with a <span class="st st-new">flag</span> note in the outbox for the clinic to answer.</p>
+        <div id="chBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Settings ============ -->
+      <section class="adm-view" id="view-settings" data-view="settings" aria-labelledby="hSettings" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Clinic diary &amp; access</p>
+            <h1 id="hSettings">Settings</h1>
+          </div>
+        </div>
+        <div id="stBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ Audit ============ -->
+      <section class="adm-view" id="view-audit" data-view="audit" aria-labelledby="hAudit" hidden>
+        <div class="adm-head">
+          <div>
+            <p class="adm-eyebrow">Last 120 staff actions</p>
+            <h1 id="hAudit">Audit log</h1>
+          </div>
+          <div class="adm-tools">
+            <button type="button" class="btn btn-sm btn-ghost" id="auRefresh">Refresh</button>
+          </div>
+        </div>
+        <div id="auBody" class="adm-stack" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="adm-modal" id="admModal" hidden>
+    <div class="adm-modal-backdrop" data-modal-close></div>
+    <div class="adm-modal-card" role="dialog" aria-modal="true" aria-labelledby="admModalTitle" tabindex="-1">
+      <header class="adm-modal-head">
+        <h2 id="admModalTitle">Details</h2>
+        <button type="button" class="adm-x" data-modal-close aria-label="Close dialog">×</button>
+      </header>
+      <div class="adm-modal-body" id="admModalBody"></div>
+    </div>
+  </div>
+
+  <div class="adm-toast" id="admToast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="admSr" aria-live="polite"></div>
+
+  <noscript><p class="adm-noscript">The clinic desk needs JavaScript. Enable it and reload.</p></noscript>
+  <script src="js/admin.js?v=n8n-integration-20261227"></script>
+</body>
+</html>

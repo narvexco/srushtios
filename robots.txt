@@ -1,0 +1,6 @@
+# Click Srushti — robots.txt (Phase 1)
+# Replace [[DOMAIN]] with the live domain after deployment, then uncomment the Sitemap line.
+User-agent: *
+Allow: /
+
+# Sitemap: https://[[DOMAIN]]/sitemap.xml

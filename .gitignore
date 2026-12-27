@@ -1,0 +1,17 @@
+# Local clinic records, uploads, and SQLite sidecar files
+/data/
+/assets/source/
+/preview/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment secrets and local tooling
+.env
+.env.*
+!.env.example
+node_modules/
+.vercel/
+*.log

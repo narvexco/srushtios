@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dr. Sejal More (BAMS) — Click Srushti Clinic | Hair restoration &amp; consultation</title>
+  <meta name="description" content="Click Srushti Clinic — hair restoration and consultation with Dr. Sejal More, BAMS, Founder. Request a consultation by sharing when you are available, explore the PRP process, and reach the clinic.">
+  <meta name="theme-color" content="#f7f2e9">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dr. Sejal More (BAMS) — Click Srushti Clinic">
+  <meta property="og:description" content="Hair restoration and consultation with Dr. Sejal More, BAMS, Founder of Click Srushti Clinic.">
+  <meta property="og:locale" content="en_IN">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+
+  <!-- Inline boot: animation flag, loader state and theme before first paint (no flash) -->
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.classList.add('js');
+      try { if (sessionStorage.getItem('cs-intro') === '1') d.classList.add('intro-seen'); } catch (e) {}
+      try {
+        var t = localStorage.getItem('cs-theme');
+        if (t !== 'day' && t !== 'evening') {
+          t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'evening' : 'day';
+        }
+        d.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Typefaces: Instrument Serif (display) + Geist (body), with system fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Loaded non-blocking so first paint (and the loader) never waits on a remote font host; swap shows fallbacks meanwhile -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap"></noscript>
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css?v=voice-receptionist-20261227">
+  <link rel="stylesheet" href="css/sections.css">
+  <link rel="stylesheet" href="css/premium.css">
+  <noscript>
+    <style>
+      .loader, .journey-canvas, .portrait-canvas, .folio-canvas { display: none !important; }
+      html.js [data-reveal] { opacity: 1 !important; transform: none !important; }
+    </style>
+  </noscript>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to main content</a>
+
+  <!-- ============ Loader: 3D stethoscope (WebGL) with ring + counter fallback ============ -->
+  <div class="loader" id="loader" role="status" aria-live="polite" data-i18n-aria="loader.aria" aria-label="Loading Click Srushti">
+    <div class="loader-inner">
+      <canvas class="loader-canvas" id="loaderCanvas" aria-hidden="true"></canvas>
+      <svg class="loader-ring" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="loaderGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#a9d6f5"/>
+            <stop offset=".55" stop-color="#c8a97e"/>
+            <stop offset="1" stop-color="#eadfce"/>
+          </linearGradient>
+        </defs>
+        <circle class="lr-track" cx="110" cy="110" r="92"/>
+        <circle class="lr-ticks" cx="110" cy="110" r="82"/>
+        <circle class="lr-arc" id="loaderArc" cx="110" cy="110" r="92"/>
+      </svg>
+      <span class="loader-core" id="loaderCore"><span class="loader-count" id="loaderCount">000</span></span>
+      <span class="loader-label" id="loaderLabel" data-key="loader.label1">Preparing the studio</span>
+      <span class="loader-brand">Click <em>Srushti</em></span>
+    </div>
+    <button class="loader-skip" id="loaderSkip" type="button" data-i18n="loader.skip">Skip</button>
+  </div>
+
+  <!-- ============ Backdrop: sky-blue → beige aurora + paper grain ============ -->
+  <div class="aurora" aria-hidden="true">
+    <span class="blob a"></span><span class="blob b"></span><span class="blob c"></span><span class="blob d"></span>
+  </div>
+  <!-- Continuous scroll-driven 3D camera journey (decorative, pauses off-screen / no WebGL = hidden) -->
+  <canvas class="journey-canvas" id="journeyCanvas" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- ============ Header ============ -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-bar">
+      <a class="brand" href="#top" aria-label="Click Srushti — home">Click <em>Srushti</em></a>
+      <span class="brand-sub">Dr. Sejal More · BAMS</span>
+      <nav class="nav" aria-label="Primary">
+        <a href="#top" data-profile-open aria-controls="doctorProfileDialog" data-i18n="nav.about">About</a>
+        <a href="#prp" data-i18n="nav.prp">PRP</a>
+        <a href="#services" data-i18n="nav.services">Services</a>
+        <a href="#clinic" data-i18n="nav.clinic">Clinic</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+      </nav>
+      <div class="header-actions">
+        <div class="lang-switch" role="group" data-i18n-aria="lang.label" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
+          <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिं</button>
+          <button type="button" data-lang="mr" aria-pressed="false" lang="mr">मर</button>
+        </div>
+        <button type="button" class="icon-btn theme-toggle" data-theme-toggle aria-pressed="false" data-i18n-aria="theme.toEvening" aria-label="Switch to evening theme">
+          <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+          <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>
+        </button>
+        <button type="button" class="btn btn-primary header-cta" data-book data-magnetic><span data-i18n="cta.book">Book appointment</span></button>
+        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileMenu" data-i18n-aria="header.menu" aria-label="Open menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 8.5h16M4 15.5h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="mobileMenu" hidden>
+    <nav aria-label="Mobile">
+      <a href="#top" data-profile-open aria-controls="doctorProfileDialog"><span class="mm-label" data-i18n="nav.about">About</span><span class="mm-num" aria-hidden="true">01</span></a>
+      <a href="#prp"><span class="mm-label" data-i18n="nav.prp">PRP</span><span class="mm-num" aria-hidden="true">03</span></a>
+      <a href="#services"><span class="mm-label" data-i18n="nav.services">Services</span><span class="mm-num" aria-hidden="true">05</span></a>
+      <a href="#clinic"><span class="mm-label" data-i18n="nav.clinic">Clinic</span><span class="mm-num" aria-hidden="true">06</span></a>
+      <a href="#faq"><span class="mm-label" data-i18n="nav.faq">FAQ</span><span class="mm-num" aria-hidden="true">07</span></a>
+      <a href="#contact"><span class="mm-label" data-i18n="nav.contact">Contact</span><span class="mm-num" aria-hidden="true">09</span></a>
+    </nav>
+    <div class="mobile-menu-actions">
+      <button type="button" class="btn btn-primary" data-book><span data-i18n="cta.book">Book appointment</span></button>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- ============ Hero ============ -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow" data-reveal><span class="eyebrow-num">CS</span><span data-i18n="hero.eyebrow">Click Srushti Clinic · Hair restoration</span></p>
+            <h1 id="hero-title" data-reveal style="--d:80ms"><span>Dr. Sejal</span> <span><em>More</em></span></h1>
+            <p class="hero-sub" data-reveal style="--d:160ms" data-i18n="hero.sub">BAMS · Founder, Click Srushti</p>
+            <p class="hero-lead" data-reveal style="--d:220ms" data-i18n="hero.lead">Hair restoration and consultation</p>
+            <p class="hero-text" data-reveal style="--d:280ms" data-i18n="hero.copy">A calm space to understand your hair and scalp concerns, and to take the next step with clarity.</p>
+            <div class="hero-cta" data-reveal style="--d:340ms">
+              <button type="button" class="btn btn-primary" data-book data-magnetic>
+                <span data-i18n="cta.book">Book appointment</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+              <a class="btn btn-ghost" href="#prp" data-magnetic data-i18n="cta.explorePrp">Explore PRP</a>
+            </div>
+            <a class="hero-scroll" href="#prp" data-reveal style="--d:420ms">
+              <span class="scroll-track" aria-hidden="true"></span>
+              <span data-i18n="hero.scroll">Scroll to explore</span>
+            </a>
+          </div>
+          <div class="hero-visual" data-reveal style="--d:260ms">
+            <figure class="portrait" id="heroPortrait"></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PRP — three-part scroll story using supplied process photos ============ -->
+    <section class="section prp-section" id="prp" aria-labelledby="prp-title">
+      <div class="wrap">
+        <header class="section-head section-head--row" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="eyebrow-num">03</span><span data-i18n="nav.prp">PRP</span></p>
+            <h2 id="prp-title" data-i18n="prp.title">PRP, step by step</h2>
+          </div>
+          <p class="section-note">
+            <span class="chip"><span class="dot" aria-hidden="true"></span><span>General process information</span></span>
+          </p>
+        </header>
+        <div class="prp-scene" id="prpScene">
+          <div class="prp-stage-col">
+            <div class="prp-pin glass" id="prpPin">
+              <span class="chip prp-chip"><span class="dot" aria-hidden="true"></span><span>PRP process · clinic protocol may vary</span></span>
+              <div class="prp-photo-stage" id="prpPhotoStage" aria-hidden="true">
+                <figure class="prp-photo-layer is-active" data-stage-image="1"><img src="assets/prp-consultation.png" alt="" width="1024" height="1536" fetchpriority="high"><figcaption>Consultation</figcaption></figure>
+                <div class="prp-photo-layer prp-photo-pair" data-stage-image="2">
+                  <figure class="prp-photo-card prp-photo-card--draw"><img src="assets/prp-blood-draw.png" alt="" width="1280" height="800"><figcaption>Blood sample</figcaption></figure>
+                  <figure class="prp-photo-card prp-photo-card--spin"><img src="assets/prp-centrifuge.png" alt="" width="652" height="489"><figcaption>Separation</figcaption></figure>
+                </div>
+                <figure class="prp-photo-layer" data-stage-image="3"><img src="assets/prp-scalp-application.png" alt="" width="1200" height="800"><figcaption>Scalp application</figcaption></figure>
+                <span class="prp-prism" aria-hidden="true"></span>
+              </div>
+              <div class="prp-stage-meta">
+                <span class="prp-stage-count" id="prpStepLabel"></span>
+                <p class="prp-stage-cap" id="prpCaption"></p>
+              </div>
+            </div>
+            <p class="prp-hint note" data-i18n="prp.hintScroll">Scroll slowly through the three parts</p>
+          </div>
+          <ol class="prp-rail" id="prpSteps"></ol>
+        </div>
+        <div class="prp-foot" data-reveal>
+          <p class="prp-note" data-i18n="prp.note">Results vary from person to person. This overview is general information, not a promise of outcome.</p>
+          <p class="note prp-illu">General information only. The clinician decides whether PRP is suitable, explains risks and alternatives, and discusses uncertain outcomes. Images illustrate the process and may not depict this clinic’s protocol.</p>
+          <a class="prp-source" href="https://www.aad.org/public/diseases/hair-loss/treatment/male-pattern-hair-loss-treatment" target="_blank" rel="noopener noreferrer">Read an independent overview of PRP for hair loss ↗</a>
+          <button type="button" class="btn btn-ghost btn-sm" data-book data-concern="prp" data-magnetic><span data-i18n="cta.book">Book appointment</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Hair follicle — interactive 3D schematic illustration ============ -->
+    <section class="section" id="follicle" aria-labelledby="follicle-title">
+      <div class="wrap">
+        <div class="fol-grid">
+          <div class="fol-art glass" data-reveal>
+            <span class="chip fol-chip"><span class="dot" aria-hidden="true"></span><span data-i18n="follicle.chip">Illustration</span></span>
+            <div class="fol-art-inner" id="follicleStage">
+              <svg class="fol-svg" id="folSvg" viewBox="0 0 300 380" role="img" aria-labelledby="folSvgTitle folSvgDesc">
+                <title id="folSvgTitle">Schematic diagram of a hair follicle</title>
+                <desc id="folSvgDesc">A hair shaft passes through the skin surface into the follicle. A sebaceous gland sits beside the upper follicle, the bulb at the base holds the dermal papilla, and tiny blood vessels reach the base. Numbered markers 1 to 5 match the labels beside the drawing.</desc>
+                <!-- tissue field -->
+                <rect x="10" y="84" width="280" height="286" rx="28" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="2 6"/>
+                <!-- skin surface + epidermis band -->
+                <path d="M12 86 C 62 76, 110 94, 160 86 S 248 76, 288 88 L288 112 C 248 100, 212 112, 160 110 S 62 102, 12 112 Z" fill="var(--beige)" fill-opacity=".6"/>
+                <path d="M12 86 C 62 76, 110 94, 160 86 S 248 76, 288 88" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.5"/>
+                <!-- blood vessels at the base -->
+                <g class="fol-vessel">
+                  <path d="M160 332 C 160 344, 152 352, 142 368"/>
+                  <path d="M178 332 C 178 346, 184 354, 192 366"/>
+                  <path d="M152 354 C 146 358, 140 360, 132 360"/>
+                  <path d="M184 356 C 190 360, 196 360, 202 356"/>
+                </g>
+                <!-- follicle outer sheath -->
+                <path d="M152 90 C 150 150, 144 214, 136 270 C 131 306, 146 340, 170 340 C 195 340, 211 310, 203 272 C 194 220, 186 152, 180 90 Z" fill="var(--sky)" fill-opacity=".4" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6"/>
+                <!-- inner root sheath -->
+                <path d="M158 102 C 156 160, 150 220, 146 272 C 143 298, 154 320, 169 320 C 185 320, 196 300, 192 274 C 186 222, 180 160, 174 102" fill="none" stroke="currentColor" stroke-opacity=".34" stroke-width="1.2" stroke-dasharray="3 4"/>
+                <!-- bulb + dermal papilla -->
+                <ellipse cx="169" cy="302" rx="29" ry="31" fill="var(--beige)" fill-opacity=".55"/>
+                <ellipse class="fol-papilla" cx="169" cy="314" rx="13" ry="15"/>
+                <path d="M161 316 C 164 308, 172 308, 176 316" fill="none" class="fol-vessel"/>
+                <!-- hair shaft -->
+                <path d="M136 14 C 148 36, 158 60, 163 96 C 167 150, 164 214, 162 266" fill="none" stroke="currentColor" stroke-opacity=".8" stroke-width="5.5" stroke-linecap="round"/>
+                <path d="M143 18 C 153 38, 162 62, 167 96 C 171 150, 168 210, 166 256" fill="none" stroke="var(--gold)" stroke-opacity=".85" stroke-width="1.6" stroke-linecap="round"/>
+                <!-- sebaceous gland -->
+                <path d="M184 132 C 204 116, 234 122, 240 146 C 245 168, 228 186, 204 182 C 192 180, 184 168, 180 156 Z" fill="var(--beige)" stroke="currentColor" stroke-opacity=".6" stroke-width="1.5"/>
+                <circle cx="206" cy="146" r="9" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
+                <circle cx="222" cy="156" r="8" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
+                <circle cx="205" cy="166" r="6.5" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
+                <!-- leader lines -->
+                <g fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="1" stroke-dasharray="2 3">
+                  <path d="M124 36 L 145 40"/>
+                  <path d="M240 142 L 236 146"/>
+                  <path d="M108 212 L 142 227"/>
+                  <path d="M120 320 L 154 317"/>
+                  <path d="M96 360 L 137 362"/>
+                </g>
+                <!-- numbered markers -->
+                <g>
+                  <circle class="fol-dot" cx="112" cy="34" r="11"/><text class="fol-dot-t" x="112" y="34">1</text>
+                  <circle class="fol-dot" cx="252" cy="140" r="11"/><text class="fol-dot-t" x="252" y="140">2</text>
+                  <circle class="fol-dot" cx="96" cy="212" r="11"/><text class="fol-dot-t" x="96" y="212">3</text>
+                  <circle class="fol-dot" cx="108" cy="320" r="11"/><text class="fol-dot-t" x="108" y="320">4</text>
+                  <circle class="fol-dot" cx="84" cy="360" r="11"/><text class="fol-dot-t" x="84" y="360">5</text>
+                </g>
+              </svg>
+              <canvas class="fol-canvas" id="folCanvas" hidden></canvas>
+              <div class="fol-hotspots" id="folHotspots" hidden></div>
+              <div class="fol-tools" id="folTools" hidden>
+                <button type="button" class="icon-btn" data-fol-tool="out" data-i18n-aria="follicle.zoomOut" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 12h12"/></svg></button>
+                <button type="button" class="chip-btn" data-fol-tool="reset" data-i18n="follicle.reset">Reset view</button>
+                <button type="button" class="icon-btn" data-fol-tool="in" data-i18n-aria="follicle.zoomIn" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 6v12M6 12h12"/></svg></button>
+              </div>
+            </div>
+            <p class="fol-note note" id="folNote" data-i18n="follicle.illustration" hidden>This illustration is not a medical image.</p>
+          </div>
+          <div class="fol-body" data-reveal style="--d:120ms">
+            <p class="eyebrow"><span class="eyebrow-num">04</span><span data-i18n="follicle.eyebrow">Hair &amp; scalp</span></p>
+            <h2 id="follicle-title" data-i18n="follicle.title">The hair follicle</h2>
+            <p class="fol-hint" data-i18n="follicle.hint">A schematic illustration, not a medical image.</p>
+            <ol class="fol-labels" id="follicleLabels"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Services — every card stays "pending" until Dr. Sejal confirms it ============ -->
+    <section class="section" id="services" aria-labelledby="services-title">
+      <div class="wrap">
+        <header class="section-head section-head--row" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="eyebrow-num">05</span><span data-i18n="nav.services">Services</span></p>
+            <h2 id="services-title" data-i18n="services.title">Services</h2>
+          </div>
+          <p class="section-note note" data-i18n="services.note">Each service is switched on only after Dr. Sejal confirms it.</p>
+        </header>
+        <div class="svc-grid" id="servicesGrid"></div>
+      </div>
+    </section>
+
+    <!-- ============ Clinic — holographic illustrative plan, visit info, depth gallery ============ -->
+    <section class="section" id="clinic" aria-labelledby="clinic-title">
+      <div class="wrap">
+        <header class="section-head" data-reveal>
+          <p class="eyebrow"><span class="eyebrow-num">06</span><span data-i18n="nav.clinic">Clinic</span></p>
+          <h2 id="clinic-title" data-i18n="clinic.title">The clinic</h2>
+        </header>
+        <div class="clinic-grid">
+          <article class="plan-card glass" data-reveal>
+            <div class="plan-frame holo-frame" id="holoFrame">
+              <div id="floorPlan"></div>
+            </div>
+            <div class="plan-meta">
+              <h3 data-i18n="clinic.floorplan">Floor plan</h3>
+              <span class="chip"><span class="dot" aria-hidden="true"></span><span data-i18n="clinic.floorplanChip">Illustrative · 3D hologram preview</span></span>
+            </div>
+            <p class="note holo-note" id="holoNote" data-i18n="clinic.holoNote">Warm-up hologram of a sample layout — the real floor plan will replace it.</p>
+          </article>
+          <article class="visit-card glass" data-reveal style="--d:100ms">
+            <h3 data-i18n="clinic.visit">Visit information</h3>
+            <ul class="visit-list" id="clinicVisit"></ul>
+          </article>
+          <div class="clinic-gallery-wrap">
+            <div class="gal-head" data-reveal>
+              <h3 data-i18n="clinic.gallery">A first look</h3>
+              <span class="note"><span class="ph">[[CLINIC_PHOTOS]]</span></span>
+            </div>
+            <div class="gal-grid gal-grid--depth" id="clinicGallery"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="faq-layout">
+          <header class="section-head" data-reveal>
+            <p class="eyebrow"><span class="eyebrow-num">07</span><span data-i18n="nav.faq">FAQ</span></p>
+            <h2 id="faq-title" data-i18n="faq.title">Common questions</h2>
+            <p class="lead" data-i18n="faq.note">Answers marked [[…]] await Dr. Sejal's approval.</p>
+          </header>
+          <div class="faq-list" id="faqList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reviews mount: stays empty (and hidden) until written permission is on file -->
+    <div id="reviewsMount" hidden></div>
+
+    <!-- ============ Booking ============ -->
+    <section class="section" id="booking" aria-labelledby="booking-title">
+      <div class="wrap">
+        <div class="booking-grid">
+          <div data-reveal>
+            <p class="eyebrow"><span class="eyebrow-num">08</span><span data-i18n="nav.booking">Booking</span></p>
+            <h2 id="booking-title" data-i18n="booking.title">Request an appointment</h2>
+            <p class="lead" data-i18n="booking.copy">Share when you are generally available. The clinic will check its diary and contact you with an open consultation time.</p>
+            <ul class="booking-points">
+              <li><span class="bp-num" aria-hidden="true">1</span><span data-i18n="booking.point1">Tell us your concern</span></li>
+              <li><span class="bp-num" aria-hidden="true">2</span><span data-i18n="booking.point2">Tell us when you are free</span></li>
+              <li><span class="bp-num" aria-hidden="true">3</span><span data-i18n="booking.point3">Add your name and phone</span></li>
+              <li><span class="bp-num" aria-hidden="true">4</span><span data-i18n="booking.point4">Send — the clinic confirms on WhatsApp</span></li>
+            </ul>
+            <button type="button" class="btn btn-primary" data-book data-magnetic>
+              <span data-i18n="cta.openBooking">Start a booking request</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="cal-card glass" data-reveal style="--d:120ms">
+            <div class="cal-top">
+              <p class="cal-title" id="calTitle">Clinic diary preview</p>
+              <span class="chip"><span class="dot" aria-hidden="true"></span><span id="calMode">Consultation requests · OPD 6–10 PM</span></span>
+            </div>
+            <div class="cal-days" id="calGrid" role="list"></div>
+            <p class="cal-note" id="calNote">Share when you are available. The clinic will check its diary and arrange an open consultation time.</p>
+            <button type="button" class="btn btn-ghost" data-book data-magnetic><span data-i18n="cta.openBooking">Start a booking request</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Contact ============ -->
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="wrap">
+        <header class="section-head" data-reveal>
+          <p class="eyebrow"><span class="eyebrow-num">09</span><span data-i18n="nav.contact">Contact</span></p>
+          <h2 id="contact-title" data-i18n="contact.title">Contact and visit</h2>
+        </header>
+        <div class="contact-grid" id="contactGrid"></div>
+        <a class="google-profile-link" id="googleBusinessLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Google Business Profile <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ Footer ============ -->
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="foot-top">
+        <div>
+          <p class="foot-brand">Click <em>Srushti</em></p>
+          <p class="foot-tag"><span data-i18n="footer.tagline">Hair restoration and consultation</span> · Dr. Sejal More, BAMS</p>
+        </div>
+        <nav class="foot-nav" aria-label="Footer">
+          <a href="#top" data-profile-open aria-controls="doctorProfileDialog" data-i18n="nav.about">About</a>
+          <a href="#prp" data-i18n="nav.prp">PRP</a>
+          <a href="#services" data-i18n="nav.services">Services</a>
+          <a href="#clinic" data-i18n="nav.clinic">Clinic</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+          <a href="#contact" data-i18n="nav.contact">Contact</a>
+          <button type="button" data-book><span data-i18n="cta.book">Book appointment</span></button>
+          <a href="privacy.html" data-i18n="footer.privacy">Privacy policy</a>
+        </nav>
+      </div>
+      <div class="foot-bottom">
+        <p>© <span id="year">2026</span> Click Srushti Clinic. <span data-i18n="footer.rights">All rights reserved.</span></p>
+        <div class="foot-disclaimer">
+          <p data-i18n="footer.disclaimer">General information only — not a substitute for a consultation. Results vary from person to person.</p>
+          <p data-i18n="footer.note">Items marked [[…]] await verified details from the clinic.</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ Floating glass dock (desktop ≥1100px) ============ -->
+  <nav class="dock" aria-label="Quick navigation">
+    <a href="#top" data-spy="top" class="is-active" data-i18n-aria="nav.home" aria-label="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 11 8-6.5L20 11"/><path d="M6.5 9.8V19h11V9.8"/><path d="M10.5 19v-4.5h3V19"/></svg>
+    </a>
+    <a href="#top" data-profile-open aria-controls="doctorProfileDialog" data-i18n-aria="nav.about" aria-label="About">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></svg>
+    </a>
+    <a href="#prp" data-spy="prp" data-i18n-aria="nav.prp" aria-label="PRP">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6.5 7.2 6.5 11.6a6.5 6.5 0 0 1-13 0C5.5 10.7 12 3.5 12 3.5Z"/><path d="M9 15.5a3 3 0 0 0 3 3"/></svg>
+    </a>
+    <a href="#services" data-spy="services" data-i18n-aria="nav.services" aria-label="Services">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 4 8 4-8 4-8-4 8-4Z"/><path d="m4 12 8 4 8-4"/><path d="m4 16 8 4 8-4"/></svg>
+    </a>
+    <a href="#clinic" data-spy="clinic" data-i18n-aria="nav.clinic" aria-label="Clinic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V9.5L12 4l8 5.5V20"/><path d="M2.5 20h19"/><path d="M9.5 20v-5h5v5"/><path d="M9 11h.01M15 11h.01"/></svg>
+    </a>
+    <a href="#faq" data-spy="faq" data-i18n-aria="nav.faq" aria-label="FAQ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 1.9"/><path d="M12 16.6h.01"/></svg>
+    </a>
+    <a href="#booking" data-spy="booking" data-i18n-aria="nav.booking" aria-label="Booking">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16M9 14.5l2 2 4-4"/></svg>
+    </a>
+    <a href="#contact" data-spy="contact" data-i18n-aria="nav.contact" aria-label="Contact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 8 7.5 5.5L19.5 8"/></svg>
+    </a>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button type="button" class="dock-book" data-book data-magnetic data-spy="booking">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/></svg>
+      <span data-i18n="cta.book">Book appointment</span>
+    </button>
+    <button type="button" data-sound-toggle aria-pressed="false" data-i18n-aria="sound.on" aria-label="Turn optional sounds on">
+      <svg class="snd-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 10v4h3l4 3.5v-11L8 10H5Z"/><path d="M15.5 9.5a3.6 3.6 0 0 1 0 5"/><path d="M17.8 7.2a6.8 6.8 0 0 1 0 9.6"/></svg>
+      <svg class="snd-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 10v4h3l4 3.5v-11L8 10H5Z"/><path d="m16 10 4 4M20 10l-4 4"/></svg>
+    </button>
+  </nav>
+
+  <!-- ============ Sticky mobile booking button ============ -->
+  <div class="sticky-cta">
+    <button type="button" class="btn btn-primary" data-book data-magnetic>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10h16M9 14.5l2 2 4-4"/></svg>
+      <span data-i18n="cta.book">Book appointment</span>
+    </button>
+  </div>
+
+  <!-- ============ Chat assistant (approved topics + live slots; no medical advice) ============ -->
+  <div class="chat" id="chat">
+    <section class="chat-panel" id="chatPanel" hidden aria-labelledby="chatTitle">
+      <header class="chat-head">
+        <div>
+          <h2 class="chat-title" id="chatTitle" data-i18n="chat.title">Srushti Assistant</h2>
+          <p class="chat-sub" data-i18n="chat.sub">Live slots · EN / हिं / मर</p>
+        </div>
+        <button type="button" class="icon-btn" id="chatClose" data-i18n-aria="chat.close" aria-label="Close assistant">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="chat-log" id="chatLog" role="log" aria-live="polite" aria-atomic="false"></div>
+      <div class="chat-chips" id="chatChips"></div>
+      <p class="chat-voice-disclosure" id="chatVoiceDisclosure" data-i18n="chat.voiceDisclosure">Voice recognition may be processed by your browser's speech service. Please avoid sharing medical details.</p>
+      <form class="chat-form" id="chatForm" novalidate>
+        <label class="sr-only" for="chatInput" data-i18n="chat.placeholder">Type a message</label>
+        <input id="chatInput" name="message" type="text" autocomplete="off" maxlength="300" data-i18n-ph="chat.placeholder" placeholder="Type a message">
+        <button type="button" class="chat-voice" id="chatVoice" data-i18n-aria="chat.voiceStart" aria-label="Talk to receptionist" aria-describedby="chatVoiceDisclosure" title="Talk to receptionist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></svg>
+        </button>
+        <button type="submit" class="chat-send" data-i18n-aria="chat.send" aria-label="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 3.5 3.5 10.2l6.3 2.9 2.9 6.3 7.8-15.9Z"/><path d="m9.8 13.1 4.9-4.9"/></svg>
+        </button>
+      </form>
+    </section>
+    <button type="button" class="chat-fab" id="chatFab" aria-controls="chatPanel" aria-expanded="false" data-i18n-aria="chat.open" aria-label="Open assistant">
+      <svg class="ico-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H12l-4 3.5V15H7.5A2.5 2.5 0 0 1 5 12.5v-6Z"/><path d="M9 8.5h6M9 11.5h4"/></svg>
+      <svg class="ico-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <!-- ============ Consultation request dialog (share availability → clinic books an open slot) ============ -->
+  <dialog class="bk-dialog" id="bookingDialog" aria-labelledby="bkTitle" aria-describedby="bkDesc">
+    <div class="bk-shell">
+      <header class="bk-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-num">08</span><span data-i18n="nav.booking">Booking</span></p>
+          <h2 id="bkTitle" data-i18n="booking.title">Request an appointment</h2>
+        </div>
+        <button type="button" class="icon-btn" id="bkClose" data-i18n-aria="cta.close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <p class="note bk-desc" id="bkDesc" data-i18n="booking.copy">Share when you are generally available. The clinic will check its diary and contact you with an open consultation time.</p>
+      <div class="bk-progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <p class="note bk-stepof" id="bkStepOf" aria-live="polite">Step 1 of 4</p>
+
+      <form id="bkForm" novalidate>
+        <fieldset class="bk-step" data-step="1">
+          <legend data-i18n="f.concern">What would you like to discuss?</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="concern" value="hair"><span data-i18n="f.concernHair">Hair concern</span></label>
+            <label class="choice"><input type="radio" name="concern" value="prp"><span data-i18n="f.concernPrp">PRP enquiry</span></label>
+            <label class="choice"><input type="radio" name="concern" value="other"><span data-i18n="f.concernOther">Something else</span></label>
+          </div>
+          <p class="field-err" id="bkErr1" role="alert" hidden></p>
+        </fieldset>
+
+        <fieldset class="bk-step" data-step="2" hidden>
+          <legend data-i18n="f.when">When are you generally available?</legend>
+          <div class="field">
+            <label for="bkAvailability" data-i18n="f.availability">Your available days and times</label>
+            <textarea class="input" id="bkAvailability" name="availability" rows="4" maxlength="500" required data-i18n-ph="f.availabilityPh" placeholder="For example: weekdays after 6:30 PM, or Saturday evening"></textarea>
+            <p class="hint" data-i18n="f.availabilityNote">Share a time that works for you. The clinic will check for an open slot and confirm with you.</p>
+          </div>
+          <p class="field-err" id="bkErr2" role="alert" hidden></p>
+        </fieldset>
+
+        <fieldset class="bk-step" data-step="3" hidden>
+          <legend data-i18n="f.details">Your details</legend>
+          <div class="bk-grid two">
+            <div class="field">
+              <label for="bkName" data-i18n="f.name">Full name</label>
+              <input class="input" id="bkName" name="name" type="text" autocomplete="name" maxlength="80" required data-i18n-ph="f.namePh" placeholder="Your name">
+            </div>
+            <div class="field">
+              <label for="bkPhone" data-i18n="f.phone">Mobile number</label>
+              <input class="input" id="bkPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" required data-i18n-ph="f.phonePh" placeholder="10-digit mobile number">
+              <p class="hint" data-i18n="f.phoneNote">Used only to contact you about this request.</p>
+            </div>
+            <div class="hp" aria-hidden="true">
+              <label for="bkCompany">Company</label>
+              <input id="bkCompany" name="company" type="text" tabindex="-1" autocomplete="off">
+            </div>
+          </div>
+          <p class="field-err" id="bkErr3" role="alert" hidden></p>
+        </fieldset>
+
+        <fieldset class="bk-step" data-step="4" hidden>
+          <legend data-i18n="f.review">Review your request</legend>
+          <dl class="bk-summary" id="bkSummary"></dl>
+          <label class="consent"><input type="checkbox" name="consent" required><span data-i18n="f.consent">I agree to be contacted about this request and accept the privacy policy.</span></label>
+          <p class="hint"><a href="privacy.html" target="_blank" rel="noopener" data-i18n="footer.privacy">Privacy policy</a></p>
+          <p class="field-err" id="bkErr4" role="alert" hidden></p>
+        </fieldset>
+
+        <div class="bk-nav">
+          <button type="button" class="btn btn-quiet" id="bkBack" data-i18n="cta.back">Back</button>
+          <button type="button" class="btn btn-primary" id="bkNext" data-i18n="cta.next">Continue</button>
+          <button type="submit" class="btn btn-primary" id="bkSubmit" hidden data-i18n="f.prepare">Send request to clinic</button>
+        </div>
+      </form>
+
+      <!-- Appointment pass: a REQUEST awaiting clinic confirmation, never "confirmed" -->
+      <div class="bk-pass" id="bkPass" hidden></div>
+    </div>
+  </dialog>
+
+  <!-- ============ Doctor profile ============ -->
+  <dialog class="profile-dialog" id="doctorProfileDialog" aria-labelledby="doctorProfileName">
+    <div class="profile-shell">
+      <button type="button" class="icon-btn profile-close" id="doctorProfileClose" aria-label="Close doctor profile">×</button>
+      <div class="profile-layout">
+        <div class="profile-photo-wrap"><img id="doctorProfilePhoto" src="assets/dr-sejal-profile.png" alt="Dr. Sejal More" width="1077" height="1500"></div>
+        <div class="profile-copy">
+          <p class="eyebrow"><span class="eyebrow-num">DR</span><span>About the doctor</span></p>
+          <h2 id="doctorProfileName">Dr. Sejal More</h2>
+          <p class="profile-degree" id="doctorProfileDegreeLine"></p>
+          <section class="profile-about-card" id="doctorProfileStoryBlock" hidden>
+            <p class="profile-about-label">About the doctor</p>
+            <p class="profile-bio" id="doctorProfileBio"></p>
+          </section>
+          <section class="profile-detail profile-approach" id="doctorProfileApproachBlock" hidden><h3>Care approach</h3><p id="doctorProfileApproach"></p></section>
+          <p class="profile-empty-note" id="doctorProfileEmptyNote" hidden>More verified background details will appear here when the clinic adds them. Contact the clinic if you need further information.</p>
+          <dl class="profile-facts">
+            <div id="doctorProfileDegreeFact" hidden><dt>Degree</dt><dd id="doctorProfileDegree"></dd></div>
+            <div id="doctorProfileSpecialtyFact" hidden><dt>Specialisation</dt><dd id="doctorProfileSpecialization"></dd></div>
+            <div id="doctorProfileExperienceFact" hidden><dt>Experience</dt><dd id="doctorProfileExperience"></dd></div>
+          </dl>
+          <section class="profile-detail" id="doctorProfileQualificationsBlock" hidden><h3>Qualifications</h3><p id="doctorProfileQualifications"></p></section>
+          <section class="profile-detail" id="doctorProfileFocusBlock" hidden><h3>Areas of focus</h3><p id="doctorProfileFocusAreas"></p></section>
+          <button type="button" class="btn btn-primary" id="doctorProfileBook">Request a consultation <span aria-hidden="true">→</span></button>
+          <p class="profile-note">For medical questions, please speak directly with the clinic.</p>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============ SEO: LocalBusiness / MedicalClinic structured data (filled with verified fields only) ============ -->
+  <script type="application/ld+json" id="ldJson">{}</script>
+
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n-extra.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/gl.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/loader-shell.js"></script>
+  <script src="js/three-loader.js"></script>
+  <script src="js/hero-points.js"></script>
+  <script src="js/journey3d.js"></script>
+  <script src="js/prp-scroll.js"></script>
+  <script src="js/follicle3d.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/chat.js?v=voice-receptionist-20261227"></script>
+  <script src="js/main.js"></script>
+  <script src="js/profile.js"></script>
+</body>
+</html>
