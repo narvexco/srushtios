@@ -1,0 +1,161 @@
+/* Srushti Clinic — Ultra-crisp kinetic typography & ambient sound toggle */
+
+/* ---------- Split-char masked kinetic reveal ---------- */
+.kt-line {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.kt-char {
+  display: inline-block;
+  will-change: transform, opacity;
+  transform: translate3d(0, 112%, 0) rotateX(-55deg);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transition:
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.3s ease;
+  transition-delay: calc(var(--ci, 0) * 26ms);
+}
+.kt-ready .kt-char {
+  transform: translate3d(0, 0, 0) rotateX(0deg);
+  opacity: 1;
+}
+.kt-char.is-wave {
+  transform: translate3d(0, -10%, 0) scale(1.06);
+  color: var(--gold-ink);
+  transition-duration: 0.24s;
+  transition-delay: 0ms;
+}
+[data-theme="evening"] .kt-char.is-wave {
+  color: #a9d6f5;
+  text-shadow: 0 0 18px rgba(169, 214, 245, 0.45);
+}
+
+/* ---------- Scroll-velocity elastic perspective ---------- */
+.kt-skew {
+  will-change: transform;
+  transform: skewY(var(--kt-skew, 0deg));
+  transition: transform 0.14s ease-out;
+}
+
+/* ---------- Editorial Kinetic Ribbon Marquee ---------- */
+.kt-marquee {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--glass) 65%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  padding: 15px 0;
+  margin-top: clamp(12px, 2vw, 24px);
+  user-select: none;
+}
+.kt-track {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 0;
+  will-change: transform;
+}
+.kt-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding-right: 28px;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.2vw, 1.55rem);
+  letter-spacing: 0.015em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.kt-item em {
+  color: var(--gold-ink);
+  font-style: italic;
+}
+.kt-sep {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--sky), var(--gold));
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* ---------- Ambient Soundscape Floating Pill ---------- */
+.kt-sound-btn {
+  position: fixed;
+  left: clamp(14px, 3vw, 28px);
+  bottom: clamp(16px, 3vw, 28px);
+  z-index: 56;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 16px 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--glass-strong);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: var(--glass-shadow-sm);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), background 0.25s var(--ease);
+}
+.kt-sound-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+.kt-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 14px;
+  width: 14px;
+}
+.kt-eq span {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 99px;
+  background: currentColor;
+  opacity: 0.5;
+  transition: height 0.25s ease, opacity 0.25s ease;
+}
+.kt-sound-btn.is-playing .kt-eq span {
+  background: var(--gold-ink);
+  opacity: 1;
+  animation: kt-eq-bounce 1.2s ease-in-out infinite;
+}
+[data-theme="evening"] .kt-sound-btn.is-playing .kt-eq span {
+  background: #a9d6f5;
+}
+.kt-sound-btn.is-playing .kt-eq span:nth-child(2) { animation-delay: 0.18s; }
+.kt-sound-btn.is-playing .kt-eq span:nth-child(3) { animation-delay: 0.36s; }
+@keyframes kt-eq-bounce {
+  0%, 100% { height: 4px; }
+  50% { height: 14px; }
+}
+@media (max-width: 760px) {
+  .kt-sound-btn {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    padding: 0 13px 0 11px;
+    min-height: 38px;
+    font-size: 0.72rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-char { transform: none !important; opacity: 1 !important; transition: none !important; }
+  .kt-skew { transform: none !important; }
+  .kt-sound-btn.is-playing .kt-eq span { animation: none; height: 9px; }
+}
