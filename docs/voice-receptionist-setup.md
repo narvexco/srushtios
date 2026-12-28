@@ -38,6 +38,14 @@ Vapi documents one free US inbound number and $5 starter credits, but the number
 
 Vapi documents n8n as a webhook/API integration, and its server URL can receive call events and respond to tool calls. See [Vapi integrations](https://docs.vapi.ai/tools/integrations) and [Vapi server URLs](https://docs.vapi.ai/server-url/).
 
+## Recommended route for India
+
+Do not point the clinic's Indian number at Vapi. Plivo's current India voice-agent guide says Indian call media must be anchored in India and lists Vapi as unsupported for Indian SIP termination. It lists LiveKit with India region pinning as a supported platform path. See [Plivo's India calling guide](https://www.plivo.com/docs/voice-agents/sip-trunking/deploy/calling-in-india).
+
+The practical route is an India-region cloud voice number and SIP trunk, connected to an India-region voice agent. Keep the existing mobile/WhatsApp number unless its carrier confirms call forwarding to that trunk and quotes the forwarding charges. Indian number rental requires provider KYC; Plivo documents individual and business KYC paths in [India Number KYC](https://docs.plivo.com/docs/numbers/rent-india-numbers). Number rental, call minutes, AI usage and hosting may all have charges, so this is not a zero-cost production setup. Plivo currently lists domestic number rental at ₹200/month; check the provider's live quote before ordering in [India phone-number pricing](https://www.plivo.com/phone-numbers/pricing/in/).
+
+n8n can then run in an India-region host for appointment requests and post-call notifications. It still needs a public HTTPS webhook and the clinic's persistent appointment API; the static Vercel deployment does not supply that API today.
+
 ## Activation checklist
 
 - [ ] Choose whether to test with a temporary US Vapi number or connect the clinic's existing Indian line through its carrier.
