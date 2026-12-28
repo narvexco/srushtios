@@ -49,7 +49,7 @@ async function createAppointment(input) {
   const date = requestType === 'availability' ? receivedAt.date : String(input.date || '').trim();
   const time = requestType === 'availability' ? receivedAt.clock : String(input.time || '').trim();
   const language = ['en', 'hi', 'mr'].indexOf(input.lang) !== -1 ? input.lang : 'en';
-  const source = ['web', 'chat', 'admin'].indexOf(input.source) !== -1 ? input.source : 'web';
+  const source = ['web', 'chat', 'whatsapp', 'admin'].indexOf(input.source) !== -1 ? input.source : 'web';
 
   if (name.length < 2) return { ok: false, code: 'name', message: 'Please enter your full name.' };
   if (!validPhone(phone)) return { ok: false, code: 'phone', message: 'Enter a valid 10-digit Indian mobile number.' };
@@ -110,14 +110,14 @@ async function createAppointment(input) {
     appointmentId: a.id, template: requestType === 'availability' ? 'consultation_request_received' : 'appointment_received', recipient: phone,
     params: [a.name, a.ref, pretty]
   }));
-  /* doctor / clinic alert — stored in the admin outbox; in cloud mode also sent to the clinic's own number if set */
+  /* Doctor alert is queued for review and sent through Cloud API once its approved template and recipient are configured. */
   const doctorNotify = getSetting('notify_doctor', '1') !== '0';
   if (doctorNotify) {
+    const preferred = requestType === 'availability' ? availability : pretty;
     notifications.push(await wa.notify({
-      appointmentId: a.id, template: 'doctor_new_booking', recipient: 'clinic', waLink: false,
-      body: requestType === 'availability'
-        ? 'Flexible consultation request ' + a.ref + ': ' + a.name + ' (+91 ' + a.phone + '), ' + concernLabel(a.concern) + '. Patient availability: ' + availability + '. Open the request in admin and book an available slot.'
-        : 'New appointment request ' + a.ref + ': ' + a.name + ' (+91 ' + a.phone + '), ' + concernLabel(a.concern) + ', ' + pretty + '. Source: ' + a.source + '. Status: NEW — confirm from admin.'
+      appointmentId: a.id, template: 'doctor_new_booking', recipient: 'clinic',
+      params: [a.ref, a.name, a.phone, concernLabel(a.concern), preferred, a.source],
+      body: 'New appointment request ' + a.ref + ' from ' + a.name + ' (+91 ' + a.phone + '). Concern: ' + concernLabel(a.concern) + '. Requested availability or time: ' + preferred + '. Source: ' + a.source + '. Please review and confirm in the clinic desk.'
     }));
   }
   return { ok: true, appointment: a, patient: result.patient, notifications, slot: check.slot };

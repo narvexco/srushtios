@@ -37,7 +37,7 @@ const MIME = {
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp4': 'video/mp4', '.webm': 'video/webm'
 };
 const PUBLIC_FILES = new Set(['/index.html', '/privacy.html', '/admin.html', '/favicon.svg', '/favicon.ico', '/robots.txt', '/sitemap.xml']);
-const PUBLIC_DIRS = ['/css/', '/js/', '/assets/'];
+const PUBLIC_DIRS = ['/css/', '/js/', '/assets/', '/public/'];
 
 function isPublicStatic(pathname) {
   if (PUBLIC_FILES.has(pathname)) return true;
@@ -131,7 +131,7 @@ function doctorProfile() {
     bio: s.doctor_profile_bio || '',
     approach: s.doctor_profile_approach || '',
     googleProfileUrl: s.google_profile_url || '',
-    photo: s.doctor_profile_photo || assets.doctorPhoto || 'assets/dr-sejal-profile.png'
+    photo: s.doctor_profile_photo || assets.doctorPhoto || 'public/images/dr-sejal-profile.webp'
   };
 }
 
@@ -464,7 +464,7 @@ async function handleAdmin(req, res, url, method) {
     return sendJson(res, 201, { ok: true, sitting: db.prepare('SELECT * FROM sittings WHERE id = ?').get(Number(r.lastInsertRowid)) });
   }
   if (pathname === '/api/admin/settings' && method === 'GET') {
-    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config() }, profile: doctorProfile(), staff: { username: staff.username, name: staff.display_name } });
+    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config(), whatsapp: wa.status() }, profile: doctorProfile(), staff: { username: staff.username, name: staff.display_name } });
   }
   if (pathname === '/api/admin/settings' && method === 'PUT') {
     let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
@@ -474,7 +474,7 @@ async function handleAdmin(req, res, url, method) {
     if (Object.prototype.hasOwnProperty.call(auditBody, 'n8n_webhook_secret')) auditBody.n8n_webhook_secret = '[redacted]';
     if (Object.prototype.hasOwnProperty.call(auditBody, 'n8n_webhook_url')) auditBody.n8n_webhook_url = auditBody.n8n_webhook_url ? '[configured]' : '';
     logAudit(actor, 'settings.update', 'settings', '', JSON.stringify(auditBody).slice(0, 300), ip);
-    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config() } });
+    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config(), whatsapp: wa.status() } });
   }
   if (pathname === '/api/admin/integrations/n8n/test' && method === 'POST') {
     const result = await automation.test();
@@ -550,12 +550,13 @@ async function handleAdmin(req, res, url, method) {
       return sendJson(res, 200, { ok: true, item: db.prepare('SELECT * FROM notifications WHERE id = ?').get(id) });
     }
     if (!wa.cfg().cloudConfigured) return sendError(res, 409, 'cloud_off', 'WhatsApp Cloud API is not configured. Open the wa.me draft from the outbox and mark it sent.');
-    if (n.recipient === 'clinic') return sendError(res, 409, 'clinic_recipient', 'Clinic alerts are for staff; patient messages are sent automatically in Cloud API mode.');
     const tpl = n.kind;
     let templateParams = [];
     try { templateParams = JSON.parse(n.template_params || '[]'); } catch (_) {}
     if (!Array.isArray(templateParams)) templateParams = [];
-    const sent = await wa.sendCloud(n.recipient, tpl, templateParams);
+    const sent = n.recipient === 'clinic'
+      ? await wa.sendClinicAlert(tpl, templateParams)
+      : await wa.sendCloud(n.recipient, tpl, templateParams);
     if (!sent.ok) {
       db.prepare('UPDATE notifications SET error = ? WHERE id = ?').run(sent.error, id);
       return sendError(res, 502, 'send_failed', sent.error);
@@ -623,6 +624,8 @@ const SETTING_RULES = {
   max_days_ahead: (v) => /^\d{1,2}$/.test(v) && parseInt(v, 10) >= 1 && parseInt(v, 10) <= 90,
   lead_minutes: (v) => /^\d{1,3}$/.test(v) && parseInt(v, 10) >= 0 && parseInt(v, 10) <= 240,
   notify_doctor: (v) => v === '0' || v === '1',
+  doctor_whatsapp: (v) => v === '' || /^(?:\+91|91)?[6-9]\d{9}$/.test(v.replace(/[\s()-]/g, '')),
+  doctor_template_approved: (v) => v === '0' || v === '1',
   n8n_enabled: (v) => v === '0' || v === '1',
   n8n_webhook_url: (v) => automation.safeWebhookUrl(v),
   n8n_webhook_secret: (v) => v === '' || (v.length >= 24 && v.length <= 200)
@@ -664,6 +667,10 @@ function saveSettings(body) {
   if (slots.parseHM(merged.opd_start) >= slots.parseHM(merged.opd_end)) return 'OPD start must be before OPD end';
   if (parseInt(merged.slot_minutes, 10) > (slots.parseHM(merged.opd_end) - slots.parseHM(merged.opd_start))) return 'Slot length is longer than the OPD window';
   for (const [k, v] of updates) setSetting(k, v);
+  if (updates.some(([k]) => k === 'doctor_template_approved')) {
+    db.prepare("UPDATE templates SET approved = ?, updated_at = ? WHERE name = 'doctor_new_booking'")
+      .run(merged.doctor_template_approved === '1' ? 1 : 0, nowIso());
+  }
   if (scheduleTouched) setSetting('schedule_configured', '1');
   return null;
 }

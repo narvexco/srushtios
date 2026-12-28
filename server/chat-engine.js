@@ -509,7 +509,7 @@ async function handleChat(input) {
       }
     } else if (state.waFlow === 'consent') {
       if (RX.yes.test(s)) {
-        const created = await appts.createAppointment({ name: state.waName, phone: state.phone, concern: state.waConcern, requestType: 'availability', availability: state.waAvailability, source: 'chat', lang: lang, consent: true, actor: 'whatsapp', ip: input.ip || '' });
+        const created = await appts.createAppointment({ name: state.waName, phone: state.phone, concern: state.waConcern, requestType: 'availability', availability: state.waAvailability, source: 'whatsapp', lang: lang, consent: true, actor: 'whatsapp', ip: input.ip || '' });
         if (created.ok) {
           const a = created.appointment;
           state.waFlow = null; state.waAvailability = ''; state.waName = ''; state.lastRef = a.ref;

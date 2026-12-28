@@ -210,7 +210,10 @@ const DEFAULTS = {
   working_days: '',
   schedule_configured: '0',
   max_days_ahead: '30',
-  lead_minutes: '30'
+  lead_minutes: '30',
+  notify_doctor: '1',
+  doctor_whatsapp: '918421441704',
+  doctor_template_approved: '0'
 };
 for (const k of Object.keys(DEFAULTS)) {
   if (db.prepare('SELECT 1 AS x FROM settings WHERE key = ?').get(k) === undefined) setSetting(k, DEFAULTS[k]);
@@ -262,12 +265,11 @@ const TEMPLATES = [
   ['aftercare_general', 'utility', 'Hello {{1}}, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.'],
   ['next_sitting_reminder', 'utility', 'Hello {{1}}, it is time to plan your next sitting ({{2}}). Reply BOOK to choose a slot.'],
   ['feedback_request', 'utility', 'Hello {{1}}, thank you for visiting Srushti Clinic. We would value your feedback. Reply with your experience — we only publish reviews with your written permission.'],
-  ['doctor_new_booking', 'utility', 'New appointment request {{1}}: {{2}}, {{3}}, concern {{4}}, preferred {{5}} {{6}}. Source: {{7}}. Open admin to confirm.']
+  ['doctor_new_booking', 'utility', 'New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.']
 ];
 for (const [name, cat, body] of TEMPLATES) {
-  if (db.prepare('SELECT 1 AS x FROM templates WHERE name = ?').get(name) === undefined) {
-    db.prepare('INSERT INTO templates(name, category, body, approved, updated_at) VALUES(?,?,?,?,?)').run(name, cat, body, 0, nowIso());
-  }
+  db.prepare('INSERT INTO templates(name, category, body, approved, updated_at) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET category = excluded.category, body = excluded.body, updated_at = excluded.updated_at WHERE templates.approved = 0')
+    .run(name, cat, body, 0, nowIso());
 }
 
 function logAudit(actor, action, entity, entityId, detail, ip) {

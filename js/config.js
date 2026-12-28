@@ -36,8 +36,8 @@ window.CS_CONFIG = {
   },
 
   assets: {
-    cutout: 'assets/dr-sejal-profile.png',
-    doctorPhoto: 'assets/dr-sejal-profile.png',
+    cutout: 'public/images/dr-sejal-profile.webp',
+    doctorPhoto: 'public/images/dr-sejal-profile.webp',
     floorPlan: '',         /* assets/floor-plan.png when the real plan is shared */
     gallery: []            /* [{ src, alt }] real clinic photos with permission */
   },
@@ -64,8 +64,8 @@ window.CS_CONFIG = {
 
     /* Every service stays switched off (enabled: false) until Dr. Sejal confirms it. */
     services: [
-      { id: 'hair-consultation', name: 'Hair consultation', summary: '[[HAIR_CONSULTATION_SUMMARY — 1–2 lines]]', enabled: false },
-      { id: 'prp-consultation', name: 'PRP consultation', summary: '[[PRP_CONSULTATION_SUMMARY — 1–2 lines]]', enabled: false }
+      { id: 'hair-consultation', name: 'Hair consultation', summary: '[[HAIR_CONSULTATION_SUMMARY — 1–2 lines]]', image: 'public/images/scalp-assessment.webp', imageAlt: 'Illustrative stock photo of a hair and scalp assessment using a handheld magnifying device.', enabled: false },
+      { id: 'prp-consultation', name: 'PRP consultation', summary: '[[PRP_CONSULTATION_SUMMARY — 1–2 lines]]', image: 'public/images/scalp-treatment.webp', imageAlt: 'Illustrative stock photo of a clinician performing a dermatology treatment; this is not a Srushti Clinic scene.', enabled: false }
     ],
 
     gallery: [

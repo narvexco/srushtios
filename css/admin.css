@@ -617,7 +617,8 @@
 .mc-kpi-card.is-hero {
   background:
     linear-gradient(125deg, rgba(167, 213, 236, 0.90) 0%, rgba(186, 224, 242, 0.45) 52%, rgba(165, 212, 236, 0.18) 100%),
-    url("../assets/kpi-stethoscope-bg.jpg") center right / cover no-repeat,
+    radial-gradient(circle at 89% 15%, rgba(255,255,255,.7), transparent 32%),
+    radial-gradient(circle at 84% 100%, rgba(23,50,77,.12), transparent 48%),
     #a9d5ec;
   border: 0;
   color: #162436;

@@ -73,7 +73,7 @@
   }
 
   /* ---------- three.js scene ---------- */
-  var THREE, renderer, scene, camera, model, raf = 0, running = false, visible = false, t0 = 0, lastT = 0, envTex;
+  var THREE, renderer, scene, camera, model, motes = null, raf = 0, running = false, visible = false, t0 = 0, lastT = 0, envTex;
   var GOLD = 0xd8b57f, PALE = 0xf6efe3, SKY = 0x9fd0f2, SKY_L = 0xbfe0f7, IVORY = 0xfbf8f3, DARK = 0x3a2c26, BLOOD = 0xbf5750, ROSE = 0xd99a86;
   var parts = [];
   var view = { yaw: -0.3, pitch: 0.06, tYaw: -0.3, tPitch: 0.06, zoom: 1, tZoom: 1, drag: false, sx: 0, sy: 0, by: 0, bp: 0, sway: 1 };
@@ -248,7 +248,7 @@
       mPos[mi * 3] = (Math.random() - 0.5) * 5.4; mPos[mi * 3 + 1] = (Math.random() - 0.5) * 6.2; mPos[mi * 3 + 2] = -2.2 - Math.random() * 2.6;
     }
     var mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
-    var motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ color: 0xc8a97e, size: 0.055, transparent: true, opacity: 0.55, depthWrite: false }));
+    motes = new THREE.Points(mGeo, new THREE.PointsMaterial({ color: 0xc8a97e, size: 0.055, transparent: true, opacity: 0.55, depthWrite: false }));
     scene.add(motes);
 
     anchor = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -454,7 +454,7 @@
         pt.g.scale.setScalar(s);
       }
     }
-    motes.rotation.z = t * 0.03;
+    if (motes) motes.rotation.z = t * 0.03;
 
     renderer.render(scene, camera);
 

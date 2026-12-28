@@ -1,5 +1,5 @@
 /* Click Srushti — hero portrait point cloud (three.js r170, dynamically imported).
-   The approved cutout (assets/sejal-cutout.png) is sampled pixel-by-pixel so every point keeps the
+   The clinic-supplied portrait (public/images/dr-sejal-profile.webp) is sampled pixel-by-pixel so every point keeps the
    colour and position of the photo. Points fly in over ~2.6 s, get one light sweep, then answer the
    pointer with a soft light + <= 8 degree tilt. Reduced motion / no WebGL / light devices keep the <img>. */
 (function () {
@@ -10,8 +10,8 @@
   if (!figure || !CS.gl || !CS.gl.can3d('hero')) return;
   if (!win.IntersectionObserver || !win.ResizeObserver) return;
   var cfg = win.CS_CONFIG || {};
-  var SRC = (cfg.assets && cfg.assets.cutout) || 'assets/sejal-cutout.png';
-  var IMG_W = 1077, IMG_H = 1500;
+  var SRC = (cfg.assets && cfg.assets.cutout) || 'public/images/dr-sejal-profile.webp';
+  var IMG_W = 1169, IMG_H = 1280;
 
   var tier = CS.gl.tier(), coarse = CS.gl.coarse();
   var COUNT = tier === 'light' ? 14000 : (coarse || win.innerWidth < 760) ? 25000 : tier === 'medium' ? 42000 : 60000;

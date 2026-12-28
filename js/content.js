@@ -41,7 +41,7 @@
     if (!el.querySelector('.portrait-profile-trigger')) {
       var alt = t('hero.portraitAlt');
       el.innerHTML =
-        (real(a) ? '<img class="portrait-img" id="heroPhoto" src="' + esc(a) + '" alt="' + esc(alt) + '" width="1077" height="1500" decoding="async" fetchpriority="high">' : '') +
+        (real(a) ? '<img class="portrait-img" id="heroPhoto" src="' + esc(a) + '" alt="' + esc(alt) + '" width="1169" height="1280" decoding="async" fetchpriority="high">' : '') +
         '<div class="portrait-fallback" aria-hidden="true">' +
           '<span class="pf-ring pf-ring-1"></span><span class="pf-ring pf-ring-2"></span>' +
           '<span class="pf-orb"></span><span class="pf-grid"></span><span class="pf-glow"></span>' +
@@ -99,7 +99,9 @@
     if (!el) return;
     el.innerHTML = cfg.copy.services.map(function (s, i) {
       var on = !!s.enabled;
+      var media = real(s.image) ? '<figure class="svc-media"><img src="' + esc(s.image) + '" alt="' + esc(s.imageAlt || ('Illustrative stock photo for ' + s.name)) + '" loading="lazy" decoding="async"><span class="visual-label" aria-hidden="true">Illustrative visual</span></figure>' : '';
       return '<article class="svc-card glass" data-reveal data-tilt style="--d:' + (i * 90) + 'ms">' +
+        media +
         '<div class="svc-top"><span class="chip' + (on ? ' chip-on' : '') + '"><span class="dot" aria-hidden="true"></span>' + esc(on ? t('services.enabled') : t('services.pending')) + '</span>' +
         '<span class="svc-idx" aria-hidden="true">' + String(i + 1).padStart(2, '0') + '</span></div>' +
         '<h3>' + esc(s.name) + '</h3>' +
@@ -141,7 +143,7 @@
       var realGallery = (cfg.assets.gallery || []).filter(function (g) { return real(g.src); });
       gallery.innerHTML = cfg.copy.gallery.map(function (g, i) {
         var src = realGallery[i] && realGallery[i].src;
-        return '<figure class="gal-tile" data-reveal data-tilt style="--d:' + (i * 80) + 'ms;--depth:' + (i === 1 ? 1 : 0) + '">' +
+        return '<figure class="gal-tile" data-gallery-kind="' + esc(g.key) + '" data-reveal data-tilt style="--d:' + (i * 80) + 'ms;--depth:' + (i === 1 ? 1 : 0) + '">' +
           '<div class="gal-media' + (src ? '' : ' gal-empty') + '">' +
             (src ? '<img src="' + esc(src) + '" alt="' + esc((realGallery[i] && realGallery[i].alt) || g.label) + '" loading="lazy" decoding="async">' :
               ICON.img + '<span class="ph">' + esc(g.placeholder) + '</span>') +
@@ -235,6 +237,20 @@
         '<p class="c-value">' + val + '</p>' +
       '</article>';
     }).join('');
+    /* One clearly-labelled placeholder for a real clinic photo (never stock imagery). */
+    var realGallery = (cfg.assets.gallery || []).filter(function (g) { return g && real(g.src); });
+    var g0 = (cfg.copy.gallery || [])[0] || { key: 'exterior', label: 'Exterior', placeholder: '[[CLINIC_PHOTO — exterior]]' };
+    var g0real = realGallery[0];
+    if (g0) {
+      el.innerHTML += '<figure class="c-photo glass" data-reveal data-tilt style="--d:' + (items.length * 60) + 'ms">' +
+        '<div class="gal-media c-photo-media' + (g0real ? '' : ' gal-empty') + '" data-gallery-kind="' + esc(g0.key) + '">' +
+          (g0real ? '<img src="' + esc(g0real.src) + '" alt="' + esc(real(g0real.alt) ? g0real.alt : g0.label) + '" loading="lazy" decoding="async">' :
+            ICON.img + '<span class="ph">' + esc(g0.placeholder) + '</span>') +
+          '<span class="gal-chip">' + esc(g0.label) + '</span>' +
+          '<span class="gal-glare" aria-hidden="true"></span>' +
+        '</div>' +
+      '</figure>';
+    }
   }
 
   /* ---------- SEO structured data (only verified values are emitted) ---------- */

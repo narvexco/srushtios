@@ -6,7 +6,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { db, nowIso, logAudit } = require('./db');
+const { db, nowIso, getSetting, logAudit } = require('./db');
 
 const GRAPH_VERSION = process.env.WHATSAPP_GRAPH_VERSION || 'v21.0';
 
@@ -27,7 +27,12 @@ function cfg() {
 /* Safe subset for admin screens; API credentials must stay server-side. */
 function status() {
   const c = cfg();
-  return { mode: c.mode, cloudConfigured: c.cloudConfigured, webhookConfigured: c.webhookConfigured, templateLang: c.templateLang };
+  return {
+    mode: c.mode, cloudConfigured: c.cloudConfigured, webhookConfigured: c.webhookConfigured,
+    doctorRecipientConfigured: !!clinicRecipient(),
+    doctorTemplateApproved: !!(getTemplate('doctor_new_booking') || {}).approved,
+    templateLang: c.templateLang
+  };
 }
 
 function digits(p) { return String(p || '').replace(/\D/g, ''); }
@@ -40,6 +45,9 @@ function toWaNumber(phone) {
 
 function getTemplate(name) {
   return db.prepare('SELECT * FROM templates WHERE name = ?').get(name) || null;
+}
+function clinicRecipient() {
+  return getSetting('doctor_whatsapp', process.env.WHATSAPP_DOCTOR_NUMBER || '');
 }
 function renderBody(tpl, params) {
   return String(tpl || '').replace(/\{\{(\d+)\}\}/g, (m, n) => {
@@ -87,6 +95,13 @@ async function sendCloud(to, templateName, params) {
   }
 }
 
+async function sendClinicAlert(templateName, params) {
+  if (templateName !== 'doctor_new_booking') return { ok: false, error: 'unsupported_clinic_template' };
+  const recipient = clinicRecipient();
+  if (!recipient) return { ok: false, error: 'doctor_whatsapp_not_configured' };
+  return sendCloud(recipient, templateName, params);
+}
+
 /* Free-form reply to a user message received inside WhatsApp's service window. */
 async function sendTextCloud(to, text) {
   const c = cfg();
@@ -129,15 +144,18 @@ async function notify(opts) {
   const templateParams = Array.isArray(opts.params) ? opts.params.map((p) => String(p == null ? '' : p)) : [];
   const recipient = opts.recipient || (opts.to ? toWaNumber(opts.to) : 'clinic');
   const isPatient = recipient !== 'clinic' && recipient !== 'doctor';
-  const link = isPatient && opts.waLink !== false ? waLink(recipient, body) : '';
+  const linkRecipient = recipient === 'clinic' ? clinicRecipient() : recipient;
+  const link = (isPatient || recipient === 'clinic') && opts.waLink !== false ? waLink(linkRecipient, body) : '';
   const r = db.prepare(
     'INSERT INTO notifications(appointment_id, kind, template_params, recipient, body, status, wa_link, created_at) VALUES(?,?,?,?,?,?,?,?)'
   ).run(opts.appointmentId || null, opts.template || opts.kind || 'note', JSON.stringify(templateParams), recipient, body, 'queued', link, nowIso());
   const id = Number(r.lastInsertRowid);
   const out = { id, kind: opts.template || opts.kind || 'note', status: 'queued', mode: cfg().mode, recipient, body, waLink: link, error: '' };
 
-  if (cfg().cloudConfigured && opts.template && isPatient) {
-    const sent = await sendCloud(recipient, opts.template, opts.params || []);
+  if (cfg().cloudConfigured && opts.template && (isPatient || (recipient === 'clinic' && opts.template === 'doctor_new_booking'))) {
+    const sent = recipient === 'clinic'
+      ? await sendClinicAlert(opts.template, opts.params || [])
+      : await sendCloud(recipient, opts.template, opts.params || []);
     if (sent.ok) {
       db.prepare("UPDATE notifications SET status = 'sent', sent_at = ?, wa_message_id = ? WHERE id = ?").run(nowIso(), sent.id || '', id);
       out.status = 'sent';
@@ -209,4 +227,4 @@ function handleWebhook(payload) {
   return summary;
 }
 
-module.exports = { cfg, status, toWaNumber, digits, waLink, notify, renderBody, getTemplate, verifySignature, handleWebhook, sendCloud, sendTextCloud, autoReply };
+module.exports = { cfg, status, toWaNumber, digits, waLink, notify, renderBody, getTemplate, verifySignature, handleWebhook, sendCloud, sendClinicAlert, sendTextCloud, autoReply };

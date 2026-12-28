@@ -44,6 +44,7 @@ Fonts (Instrument Serif + Geist) load from Google Fonts; offline the site falls 
 | Reviews | **Omitted** unless written permission exists (`CS_CONFIG.copy.reviews` is empty and the section stays `hidden`) |
 | Booking dialog | 4 steps (concern → patient availability → name + phone → consent). Flexible requests are stored without reserving a slot. Staff review the request in Admin, choose an open slot from the clinic diary, then confirm it. Server-offline flow prepares a WhatsApp request |
 | Chat assistant | Automatically answers approved FAQ topics, booking/timings/location, and the doctor profile saved in Admin. It identifies as the clinic assistant and routes medical questions to the clinic. On WhatsApp Cloud API, incoming text can receive an automatic assistant reply; appointment requests use a flexible availability flow with contact consent. Chat transcripts are saved in the local CRM |
+| WhatsApp appointment alerts | WhatsApp booking requests are stored as pending CRM appointments. A doctor alert is queued and can be sent through WhatsApp Cloud API after configuring the doctor recipient and Meta-approved `doctor_new_booking` template. The doctor confirms requests in Admin. See [WhatsApp automation setup](docs/whatsapp-automation-setup.md) |
 | Clinic desk (`/admin`) | Staff login, overview and diary, appointment confirmation/rescheduling/status, patient records, editable doctor profile and photo, scheduled WhatsApp reminder outbox, chat transcripts, schedule/holiday/slot settings, password change, CSV export and audit log |
 | Smart features | Floating glass dock (desktop), magnetic cursor + magnetic buttons + tilt cards (fine pointer only), ripple on press, EN / हिंदी / मराठी switch, muted optional Web Audio sounds (off by default), sticky mobile booking button, mobile menu |
 | Loader | Milestone-driven counter (`000–100`, labels, Skip) with a procedural 3D stethoscope on supported devices; ring fallback when WebGL/CDN is unavailable |
@@ -71,7 +72,7 @@ Everything editable lives in **`js/config.js`** — one object, `window.CS_CONFI
 | `copy.prp[]` | Step captions (generic process overview; needs Dr. Sejal's sign-off) | Shown with an "Awaiting approval" chip while `flags.prpApproved` is `false` |
 | `copy.services[]` | `enabled: false` keeps every treatment switched off; `summary` text | Cards show "Awaiting confirmation" |
 | `copy.faq[]` | `approved: true` items render + can be used by the chat assistant | Unapproved answers show `[[…]]` |
-| `copy.gallery[]` / `assets.*` | Real photos: `sejal-cutout.png`, `sejal-photo.jpg`, floor plan, gallery | Styled placeholder frames |
+| `copy.gallery[]` / `assets.*` | Clinic-owned floor plan and gallery photos under `public/images/` | Styled, labelled placeholder frames |
 | `copy.reviews[]` | Only with written permission | Section stays hidden |
 
 **Flags** (`flags.*`): `treatments3d` and `prpApproved` stay `false` pending approval; `crm` is `true` for the local server-backed booking and clinic desk.
@@ -118,7 +119,8 @@ click-srushti/
 ├─ favicon.svg / favicon.ico
 ├─ robots.txt / sitemap.xml
 ├─ css/  js/
-├─ assets/                  real photos go here (see assets/README.md)
+├─ public/images/           local WebP visuals (see CREDITS.md)
+├─ CREDITS.md               image sources, licence notes, and provenance
 ├─ content/placeholders.md  everything the clinic still needs to supply
 ├─ docs/phase-1-checklist.md  what was tested in Phase 1 and the results
 ├─ docs/voice-receptionist-setup.md  safe AI phone-receptionist brief and activation requirements

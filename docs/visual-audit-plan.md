@@ -1,0 +1,48 @@
+# Visual audit and placement plan
+
+Scanned all HTML pages in the project: `index.html`, `admin.html`, `privacy.html`, and `admin-hosting-unavailable.html`. The public server routes `/` to the homepage and exposes the other three pages directly. This is a static HTML/CSS/JavaScript site, so the existing Three.js scenes can be reused without adding React.
+
+## Page inventory
+
+### `index.html` — clinic website
+
+| Area | Current state | Planned visual |
+| --- | --- | --- |
+| Hero / doctor profile | Already uses the doctor portrait supplied in this project. | Keep it identified as Dr. Sejal’s supplied portrait, convert to local WebP, add explicit alt text, and add a layered photo frame with subtle pointer tilt. |
+| PRP process | Three-step story uses four process photos; the image alt values are empty and their external provenance is unclear. | Replace with Pexels images whose photo pages mark them free, download to local WebP, add truthful descriptive alt text and layered-card depth. Label them as illustrative and not this clinic’s protocol. |
+| Hair follicle | Already has a custom schematic and Three.js canvas fallback. | Keep the schematic and existing 3D geometry; add restrained motion/drag affordance without replacing the static fallback. |
+| Hair science spotlight | Has a decorative hair-root image with unclear provenance. | Replace it with a verified free-licence hair-care image saved locally as WebP, with descriptive alt text and credit. |
+| Treatment cards | Two text-only cards: Hair consultation and PRP consultation. | Add one locally stored, licensed, relevant image to each card, with image alt text and a small perspective tilt. Keep the current service text and booking controls unchanged. |
+| Clinic floor plan | Already uses a clearly labelled illustrative 3D plan. | Keep the schematic; do not present it as the real clinic layout. |
+| Clinic gallery | Three explicitly labelled placeholders for exterior, reception, and consultation room. | Keep these as clinic-owned photo placeholders; style them as calm framed panels and keep the upload-ready labels. Do not use stock as clinic imagery. |
+| Booking | Booking form and diary preview are intentionally functional, with no photo slot. | Leave the form and booking layout intact; retain breathing room. |
+| Contact | Contact details are data-driven; the clinic gallery placeholders above are the available real-photo slots. | Keep the contact information and add no fake clinic photo. |
+| Reviews | Hidden until written permission is recorded. | Leave hidden; do not add patient imagery or invented reviews. |
+
+### `admin.html` — clinic CRM
+
+The login, dashboard, requests, patients, WhatsApp outbox, chats, settings, and audit views are data-entry or record views. Empty areas are loading/empty data states, not missing editorial images. Keep them clear and functional; keep the supplied doctor avatar and convert it to WebP.
+
+### `privacy.html` — legal information
+
+Text-only legal layout with draft markers. No visual slot is missing; keep it text-focused and preserve all policy text.
+
+### `admin-hosting-unavailable.html` — public preview status
+
+Single status card with contact actions. Its whitespace supports readability and the current status needs to remain prominent; no photo is needed.
+
+## Implementation guardrails
+
+- Put optimized local WebP assets under `/public/images` and reference those local files.
+- Use no Google Images and no external image hotlinks. Include a `CREDITS.md` entry for each sourced or supplied asset, with its source page and licence/provenance.
+- Do not use stock photos as Dr. Sejal, the clinic, clinic staff, or patients. Do not add before/after imagery.
+- Reuse the project’s existing Three.js geometry and static fallbacks. Use lightweight card tilt/parallax and GSAP scroll reveals where they improve image presentation.
+- Keep mobile effects light, preserve reduced-motion behavior, lazy-load below-the-fold images, and leave all visible copy and booking interactions unchanged.
+
+## Implemented additions (final pass)
+
+- **Cinema scenes** (`#story`, `#evening`, `#visit`, `#meet`) are built on Three.js/GSAP/Lenis CDN loads with static, no-pin fallbacks for reduced motion and small screens. All film and mosaic images now point at local WebP files in `public/images/` (converted from the supplied project assets) instead of the raw `.png`/`.jpg` originals.
+- **Breathing space** between the consecutive full-bleed dark scenes is a quiet `.cinema-breath` divider (gradient matching neighbouring scenes, a centred gold hairline and a soft sky glow). The light kinetic ribbon already separates `#visit` from the PRP section.
+- **Interactive 3D objects** (all built from simple Three.js geometry, no external models, each with a static SVG fallback): hair follicle (`js/follicle3d.js`), stethoscope loader (`js/three-loader.js`), PRP scene (`js/prp3d.js` + `js/prp-scroll.js`) and the serum dropper beside the hair-growth-cycle panel (`js/dropper3d.js`). All drag/keyboard rotatable where interactive, lazy-initialised when scrolled into view, and skipped when WebGL is unavailable or motion is reduced.
+- **Contact grid** now fills its spare slot with a labelled placeholder for a real clinic photo (never stock), matching the clinic gallery placeholders.
+- **Image provenance**: every file in `public/images/` is listed in `CREDITS.md` with its source page and licence (Pexels) or supply note (project/owner-supplied assets).

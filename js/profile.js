@@ -20,7 +20,7 @@
   function apply(profile) {
     var p = profile || {};
     var name = p.name || 'Dr. Sejal More';
-    var image = p.photo || 'assets/dr-sejal-profile.png';
+    var image = p.photo || 'public/images/dr-sejal-profile.webp';
     show('doctorProfileName', name);
     show('doctorProfileDegreeLine', [p.degree, p.specialization].filter(Boolean).join(' · '));
     show('doctorProfileBio', p.bio);
@@ -37,7 +37,7 @@
     if (bio) bio.textContent = p.bio || '';
     var photoUrl = /^https?:\/\//i.test(image) ? image : '/' + String(image).replace(/^\/+/, '');
     var img = doc.getElementById('doctorProfilePhoto');
-    if (img) { img.src = photoUrl; img.alt = name; }
+    if (img) { img.src = photoUrl; img.alt = name + ', portrait supplied by the clinic owner'; }
     var title = doc.getElementById('hero-title');
     if (title) title.textContent = name;
     var heroSub = doc.querySelector('.hero-sub');

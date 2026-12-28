@@ -73,19 +73,18 @@ Awaiting Dr. Sejal's written answers:
 
 The chat assistant only quotes answers whose `approved` flag is `true`, so an answer that is still pending is never repeated by the bot.
 
-## 6. Photos & media → `assets/` + `js/config.js → assets`, `copy.gallery`
+## 6. Photos & media → `public/images/`, `CREDITS.md`, and `js/config.js → assets`, `copy.gallery`
 
 | Placeholder on site | File to supply | Config field |
 | --- | --- | --- |
-| `[[ASSET: sejal-cutout.png]]` (hero portrait) | `assets/sejal-cutout.png` — approved transparent cutout, ~4:5 | `assets.cutout` |
-| `[[ASSET: sejal-photo.jpg]]` (About) | `assets/sejal-photo.jpg` — approved photo, 4:5 | `assets.doctorPhoto` |
-| Clinic floor plan | `assets/floor-plan.png` (real plan) | `assets.floorPlan` |
-| `[[CLINIC_PHOTO — exterior]]` | `assets/gallery/exterior.jpg` | `assets.gallery` + `copy.gallery` |
-| `[[CLINIC_PHOTO — reception]]` | `assets/gallery/reception.jpg` | `assets.gallery` + `copy.gallery` |
-| `[[CLINIC_PHOTO — consultation room]]` | `assets/gallery/consultation-room.jpg` | `assets.gallery` + `copy.gallery` |
+| Doctor portrait | `public/images/dr-sejal-profile.webp` — the clinic-supplied portrait; replace only with an authentic approved photo | `assets.cutout` and `assets.doctorPhoto` |
+| Clinic floor plan | `public/images/floor-plan.webp` (real plan only) | `assets.floorPlan` |
+| `[[CLINIC_PHOTO — exterior]]` | `public/images/clinic-exterior.webp` | `assets.gallery` + `copy.gallery` |
+| `[[CLINIC_PHOTO — reception]]` | `public/images/clinic-reception.webp` | `assets.gallery` + `copy.gallery` |
+| `[[CLINIC_PHOTO — consultation room]]` | `public/images/clinic-consultation-room.webp` | `assets.gallery` + `copy.gallery` |
 | `[[CLINIC_PHOTOS]]` (note under the gallery heading, in `index.html`) | remove or replace this static note once real photos are in | — |
 
-No stand-in or AI-generated photos of Dr. Sejal, staff or the clinic are used. See `assets/README.md`.
+No stock photos of Dr. Sejal, staff or the clinic are used. Generic stock visuals are visibly labelled and credited in `CREDITS.md`; they must not be described as this clinic's staff or patients. See `assets/README.md` for photo handling.
 
 ## 7. Reviews → `js/config.js → copy.reviews`
 
