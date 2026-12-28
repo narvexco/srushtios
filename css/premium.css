@@ -16,30 +16,23 @@ html.lenis, html.lenis body { height: auto; }
 .loader-canvas, .portrait-canvas, .journey-canvas, .prp-canvas, .fol-canvas { display: block; }
 html.is-loading .journey-canvas { visibility: hidden; }
 
-/* ---------- Loader: 3D stethoscope + chest-piece counter ---------- */
+/* ---------- Loader: 3D stethoscope spotlight (no ring or numeric counter) ---------- */
 .loader-canvas {
   display: none; position: absolute; left: 50%; top: 50%;
-  width: clamp(300px, 84vw, 470px); height: clamp(300px, 84vw, 470px);
+  width: clamp(330px, 88vw, 520px); height: clamp(330px, 88vw, 520px);
   transform: translate(-50%, -50%); pointer-events: none; z-index: 1;
+  opacity: 0; transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.loader.is-3d .loader-canvas { display: block; }
-.loader-ring { transition: opacity 0.4s var(--ease); }
-.loader.is-3d .loader-ring { opacity: 0; visibility: hidden; }
-.loader-core {
-  position: absolute; left: 50%; top: 50%; z-index: 2;
-  transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none;
-}
-.loader-core .loader-count { position: static; transform: none; display: block; }
-.loader.is-3d .loader-count {
-  font-size: clamp(1.5rem, 5.4vw, 2.1rem); color: #17324d; letter-spacing: 0.01em;
-  transition: transform 0.4s var(--ease), opacity 0.4s var(--ease);
-}
-.loader.is-3d.is-diving .loader-count { transform: scale(1.4); opacity: 0; }
+.loader.is-3d .loader-canvas { display: block; opacity: 1; }
+.loader-ring,
+.loader-core,
+.loader-count { display: none !important; opacity: 0; visibility: hidden; }
 .loader.is-3d .loader-label {
-  transform: translate(-50%, calc(clamp(300px, 84vw, 470px) * 0.215 + 20px));
-  transition: transform 0.4s var(--ease), opacity 0.4s var(--ease);
+  transform: translate(-50%, calc(clamp(330px, 88vw, 520px) * 0.25 + 22px));
+  transition: transform 0.6s var(--ease), opacity 0.6s var(--ease);
 }
-.loader.is-3d.is-diving .loader-label { opacity: 0; }
+.loader.is-3d.is-diving .loader-label { opacity: 0; transform: translate(-50%, calc(clamp(330px, 88vw, 520px) * 0.25 + 32px)); }
+.loader.is-3d.is-diving .loader-brand { opacity: 0; }
 
 /* ---------- Hero point-cloud portrait ---------- */
 .portrait-img { transition: opacity 0.8s var(--ease); }

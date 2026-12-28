@@ -49,42 +49,52 @@
   display: grid; place-items: center;
   background: var(--loader-bg); color: var(--ink);
   opacity: 1; visibility: visible;
-  transition: opacity 0.6s var(--ease), visibility 0.6s;
+  transition: opacity 1.05s cubic-bezier(0.22, 1, 0.36, 1), visibility 1.05s;
 }
 .loader[hidden] { display: none; }
 .loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
 html.intro-seen .loader { display: none; }
-.loader-inner { position: relative; display: grid; place-items: center; }
+.loader-inner { position: relative; display: grid; place-items: center; min-width: clamp(280px, 76vw, 460px); min-height: clamp(280px, 76vw, 460px); }
 .loader-inner::before {
-  content: ""; position: absolute; width: 118%; aspect-ratio: 1; border-radius: 50%; z-index: -1;
-  background: radial-gradient(circle, var(--gold-soft) 0%, transparent 64%); filter: blur(18px);
+  content: ""; position: absolute; width: 108%; aspect-ratio: 1; border-radius: 50%; z-index: -1;
+  background: radial-gradient(circle, var(--gold-soft) 0%, transparent 64%); filter: blur(22px);
 }
-.loader-ring { width: clamp(232px, 62vw, 320px); height: auto; overflow: visible; transform: rotate(-90deg); }
-.lr-track { fill: none; stroke: color-mix(in srgb, var(--ink) 12%, transparent); stroke-width: 1; }
-.lr-ticks {
-  fill: none; stroke: color-mix(in srgb, var(--ink) 34%, transparent); stroke-width: 2.4;
-  stroke-dasharray: 1.4 7.187; transform-origin: 110px 110px;
-  animation: spin 40s linear infinite;
+/* Hide circle ring and numeric counter so the 3D stethoscope is the sole hero */
+.loader-ring,
+.loader-core,
+.loader-count { display: none !important; }
+.loader-steth-fallback {
+  position: absolute; left: 50%; top: 50%;
+  width: clamp(92px, 24vw, 132px); height: clamp(92px, 24vw, 132px);
+  transform: translate(-50%, -56%);
+  color: color-mix(in srgb, var(--ink) 78%, #1cc4b2);
+  opacity: 0.9;
+  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: steth-breathe 2.4s ease-in-out infinite;
 }
-.lr-arc { fill: none; stroke: url(#loaderGrad); stroke-width: 2.6; stroke-linecap: round; transition: stroke-dashoffset 0.12s linear; }
+.loader-steth-fallback svg { width: 100%; height: 100%; display: block; }
+.loader.is-3d .loader-steth-fallback { opacity: 0; transform: translate(-50%, -56%) scale(0.92); pointer-events: none; }
+@keyframes steth-breathe {
+  0%, 100% { transform: translate(-50%, -56%) scale(1); opacity: 0.72; }
+  50% { transform: translate(-50%, -58%) scale(1.06); opacity: 1; }
+}
 @keyframes spin { to { transform: rotate(360deg); } }
-.loader-count {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -56%);
-  font-family: var(--font-display); font-size: clamp(3.1rem, 12vw, 4.4rem); line-height: 1;
-  letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: var(--ink);
-}
 .loader-label {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, 44px);
-  font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase;
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, 155px);
+  font-size: 0.7rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase;
   color: var(--ink-3); white-space: nowrap;
+  transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
 }
 @media (max-width: 480px) {
-  /* keep the caption clear of the tick ring when the ring is at its smallest */
-  .loader-label { transform: translate(-50%, 38px); font-size: 0.58rem; letter-spacing: 0.13em; }
+  .loader-label { transform: translate(-50%, 128px); font-size: 0.6rem; letter-spacing: 0.14em; }
 }
 .loader-brand {
-  position: absolute; top: calc(100% + 30px); left: 50%; transform: translateX(-50%);
-  font-family: var(--font-display); font-size: 1.2rem; white-space: nowrap; color: var(--ink-2);
+  position: absolute; top: calc(50% + 186px); left: 50%; transform: translateX(-50%);
+  font-family: var(--font-display); font-size: 1.32rem; white-space: nowrap; color: var(--ink-2);
+  transition: opacity 0.6s var(--ease);
+}
+@media (max-width: 480px) {
+  .loader-brand { top: calc(50% + 156px); font-size: 1.15rem; }
 }
 .loader-skip {
   position: fixed; right: clamp(16px, 4vw, 36px); bottom: clamp(16px, 4vw, 32px);

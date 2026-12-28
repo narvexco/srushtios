@@ -27,8 +27,8 @@
   var mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var reduced = !!(mqReduce && mqReduce.matches);
   var fxLevel = root.getAttribute('data-fx') || 'high';
-  var MIN_MS = reduced ? 260 : 900, MAX_MS = reduced ? 700 : 2000, READY_MS = reduced ? 160 : 480;
-  var FADE_MS = reduced ? 40 : 620;
+  var MIN_MS = reduced ? 260 : 3200, MAX_MS = reduced ? 700 : 4800, READY_MS = reduced ? 160 : 2200;
+  var FADE_MS = reduced ? 40 : 1050;
   var C = 2 * Math.PI * 92;
 
   loader.hidden = false;
@@ -45,7 +45,7 @@
   var readyAt = 0, startAtReady = 0;
   var labels = ['loader.label1', 'loader.label2', 'loader.label3', 'loader.label4'];
 
-  function easeOut(k) { return 1 - Math.pow(1 - k, 2); }
+  function easeOut(k) { return 1 - Math.pow(1 - k, 3); }
 
   function draw(pct) {
     if (countEl) countEl.textContent = String(pct).padStart(3, '0');
@@ -64,9 +64,9 @@
     emit('cs:loader-burst', { skipped: !!skipped });
     try { sessionStorage.setItem('cs-intro', '1'); } catch (e) {}
     root.classList.add('intro-done');
-    /* 3D on a WebGL-capable device gets a moment for the dive-in; everyone else moves on at once */
+    /* Give the 3D stethoscope dive-in and particle burst a calm, enjoyable beat before dissolving into the page */
     var has3d = fxLevel === 'high' || fxLevel === 'medium';
-    var wait = (reduced) ? 0 : skipped ? 60 : (has3d ? 260 : 150);
+    var wait = (reduced) ? 0 : skipped ? 60 : (has3d ? 520 : 260);
     window.setTimeout(function () {
       /* reveal the page as the overlay fades so the hand-off feels continuous */
       loader.classList.add('is-done');

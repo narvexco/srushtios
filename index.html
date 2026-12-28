@@ -39,9 +39,9 @@
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/components.css?v=voice-receptionist-20261227">
+  <link rel="stylesheet" href="css/components.css?v=stethoscope-loader-20261228">
   <link rel="stylesheet" href="css/sections.css">
-  <link rel="stylesheet" href="css/premium.css">
+  <link rel="stylesheet" href="css/premium.css?v=stethoscope-loader-20261228">
   <noscript>
     <style>
       .loader, .journey-canvas, .portrait-canvas, .folio-canvas { display: none !important; }
@@ -56,19 +56,16 @@
   <div class="loader" id="loader" role="status" aria-live="polite" data-i18n-aria="loader.aria" aria-label="Loading Srushti Clinic">
     <div class="loader-inner">
       <canvas class="loader-canvas" id="loaderCanvas" aria-hidden="true"></canvas>
-      <svg class="loader-ring" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id="loaderGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#a9d6f5"/>
-            <stop offset=".55" stop-color="#c8a97e"/>
-            <stop offset="1" stop-color="#eadfce"/>
-          </linearGradient>
-        </defs>
-        <circle class="lr-track" cx="110" cy="110" r="92"/>
-        <circle class="lr-ticks" cx="110" cy="110" r="82"/>
-        <circle class="lr-arc" id="loaderArc" cx="110" cy="110" r="92"/>
-      </svg>
-      <span class="loader-core" id="loaderCore"><span class="loader-count" id="loaderCount">000</span></span>
+      <div class="loader-steth-fallback" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M36 24v26a22 22 0 0 0 44 0V24"/>
+          <path d="M30 24h12M74 24h12"/>
+          <path d="M58 72v14a18 18 0 0 0 36 0v-8"/>
+          <circle cx="94" cy="68" r="9"/>
+          <circle cx="94" cy="68" r="3.5" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <span class="loader-core" id="loaderCore" hidden><span class="loader-count" id="loaderCount">000</span></span>
       <span class="loader-label" id="loaderLabel" data-key="loader.label1">Preparing the studio</span>
       <span class="loader-brand">Srushti <em>Clinic</em></span>
     </div>
@@ -609,7 +606,7 @@
   <script src="js/gl.js"></script>
   <script src="js/api.js"></script>
   <script src="js/fx.js"></script>
-  <script src="js/loader-shell.js"></script>
+  <script src="js/loader-shell.js?v=stethoscope-loader-20261228"></script>
   <script src="js/three-loader.js"></script>
   <script src="js/hero-points.js"></script>
   <script src="js/journey3d.js"></script>
