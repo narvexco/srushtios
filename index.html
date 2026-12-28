@@ -39,8 +39,8 @@
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/components.css?v=clinic-bg-20261228">
-  <link rel="stylesheet" href="css/sections.css">
+  <link rel="stylesheet" href="css/components.css?v=hair-science-20261228">
+  <link rel="stylesheet" href="css/sections.css?v=hair-science-20261228">
   <link rel="stylesheet" href="css/premium.css?v=stethoscope-loader-20261228">
   <noscript>
     <style>
@@ -76,8 +76,7 @@
   <div class="aurora" aria-hidden="true">
     <span class="blob a"></span><span class="blob b"></span><span class="blob c"></span><span class="blob d"></span>
   </div>
-  <!-- Continuous scroll-driven 3D camera journey (decorative, pauses off-screen / no WebGL = hidden) -->
-  <canvas class="journey-canvas" id="journeyCanvas" aria-hidden="true"></canvas>
+  <!-- Clean atmospheric clinic backdrop (generic moving dotted canvas removed) -->
   <div class="grain" aria-hidden="true"></div>
 
   <!-- ============ Header ============ -->
@@ -269,6 +268,57 @@
             <p class="fol-hint" data-i18n="follicle.hint">A schematic illustration, not a medical image.</p>
             <ol class="fol-labels" id="follicleLabels"></ol>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Hair Science & PRP Spotlight ============ -->
+    <section class="section hs-section" id="hair-science" aria-labelledby="hs-title">
+      <div class="wrap">
+        <div class="hs-banner glass" data-reveal>
+          <img class="hs-bg-img" src="assets/prp-hair-science.jpg" alt="Healthy hair follicles nourished by natural PRP growth factors" loading="lazy">
+          <div class="hs-banner-copy">
+            <p class="eyebrow"><span class="eyebrow-num">SC</span><span>PRP &amp; Follicle Science</span></p>
+            <h2 id="hs-title">How healthy hair begins <em>at the root</em></h2>
+            <p class="hs-lead">Platelet-Rich Plasma uses your body&rsquo;s own concentrated growth factors to support scalp vitality, calm inflammation, and encourage stronger, thicker strands over time.</p>
+            <div class="hs-actions">
+              <button type="button" class="btn btn-primary" data-book data-magnetic><span>Book scalp consultation</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hs-cycle glass" data-reveal>
+          <div class="hs-cycle-head">
+            <p class="eyebrow"><span class="eyebrow-num">04</span><span>Hair Growth Cycle</span></p>
+            <div class="hs-tabs" role="tablist" aria-label="Hair growth cycle phases">
+              <button type="button" class="hs-tab is-active" role="tab" aria-selected="true" data-hs-phase="anagen">Anagen · Growth</button>
+              <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="catagen">Catagen · Transition</button>
+              <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="telogen">Telogen · Renewal</button>
+            </div>
+          </div>
+          <div class="hs-progress" aria-hidden="true"><span class="hs-progress-bar" id="hsBar"></span></div>
+          <div class="hs-phase-copy" id="hsPhaseCopy" aria-live="polite">
+            <strong id="hsPhaseTitle">Anagen — Active Growth Phase (2 to 6 years)</strong>
+            <p id="hsPhaseText">The follicle bulb receives steady blood supply and nourishment, actively producing a strong, pigmented hair shaft. Supporting scalp health during Anagen helps maintain fuller density.</p>
+          </div>
+        </div>
+
+        <div class="hs-pillars">
+          <article class="hs-pillar glass" data-reveal>
+            <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
+            <h3>Autologous &amp; Natural</h3>
+            <p>Prepared from a small sample of your own blood with no foreign synthetic fillers, designed to work harmoniously with your scalp.</p>
+          </article>
+          <article class="hs-pillar glass" data-reveal style="--d:80ms">
+            <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <h3>Doctor-Led Protocol</h3>
+            <p>Every session follows a calm, hygienic in-clinic protocol guided personally by Dr. Sejal More based on your scalp evaluation.</p>
+          </article>
+          <article class="hs-pillar glass" data-reveal style="--d:160ms">
+            <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+            <h3>Gradual, Visible Care</h3>
+            <p>Hair cycles take patience. Progress is tracked calmly across planned follow-up sittings focused on reduced shedding and strand strength.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -609,7 +659,47 @@
   <script src="js/loader-shell.js?v=stethoscope-loader-20261228"></script>
   <script src="js/three-loader.js"></script>
   <script src="js/hero-points.js"></script>
-  <script src="js/journey3d.js"></script>
+  <script>
+    (function () {
+      var data = {
+        anagen: {
+          w: '34%',
+          title: 'Anagen — Active Growth Phase (2 to 6 years)',
+          text: 'The follicle bulb receives steady blood supply and nourishment, actively producing a strong, pigmented hair shaft. Supporting scalp health during Anagen helps maintain fuller density.'
+        },
+        catagen: {
+          w: '67%',
+          title: 'Catagen — Transition Phase (2 to 3 weeks)',
+          text: 'Hair growth pauses as the follicle gently detaches from its blood supply and prepares to rest. Balanced scalp care keeps follicles calm and ready for the next cycle.'
+        },
+        telogen: {
+          w: '100%',
+          title: 'Telogen — Resting & Renewal Phase (3 to 4 months)',
+          text: 'Older strands naturally shed while new hair prepares underneath. Personalized PRP consultations focus on encouraging healthy transition back into active growth.'
+        }
+      };
+      var tabs = document.querySelectorAll('[data-hs-phase]');
+      var bar = document.getElementById('hsBar');
+      var titleEl = document.getElementById('hsPhaseTitle');
+      var textEl = document.getElementById('hsPhaseText');
+      if (!tabs.length || !bar) return;
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var key = btn.getAttribute('data-hs-phase');
+          var item = data[key];
+          if (!item) return;
+          tabs.forEach(function (t) {
+            var active = t === btn;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          bar.style.width = item.w;
+          if (titleEl) titleEl.textContent = item.title;
+          if (textEl) textEl.textContent = item.text;
+        });
+      });
+    })();
+  </script>
   <script src="js/prp-scroll.js"></script>
   <script src="js/follicle3d.js"></script>
   <script src="js/booking.js"></script>

@@ -437,3 +437,151 @@ main { position: relative; z-index: 1; }
 .legal ul { padding-left: 1.2em; margin: 0 0 1em; }
 .legal li { margin-bottom: 6px; }
 .legal .chip { margin-bottom: 18px; }
+
+/* ---------- Hair Science & PRP Spotlight ---------- */
+.hs-section { padding-top: clamp(24px, 4vw, 48px); }
+.hs-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-l, 32px);
+  min-height: clamp(320px, 42vw, 440px);
+  display: grid;
+  align-items: center;
+  background: var(--bg-2);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+}
+.hs-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+  transition: transform 1.2s var(--ease);
+}
+.hs-banner:hover .hs-bg-img { transform: scale(1.03); }
+.hs-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(251, 248, 243, 0.96) 0%, rgba(251, 248, 243, 0.86) 44%, rgba(251, 248, 243, 0.14) 76%, transparent 100%);
+}
+[data-theme="evening"] .hs-banner::before {
+  background: linear-gradient(90deg, rgba(11, 31, 49, 0.96) 0%, rgba(11, 31, 49, 0.84) 44%, rgba(11, 31, 49, 0.25) 78%, rgba(11, 31, 49, 0.1) 100%);
+}
+.hs-banner-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 540px;
+  padding: clamp(28px, 5vw, 54px);
+}
+.hs-banner-copy h2 {
+  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  line-height: 1.06;
+  margin: 10px 0 14px;
+}
+.hs-lead {
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  line-height: 1.68;
+  margin: 0 0 22px;
+}
+.hs-cycle {
+  margin-top: 20px;
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: var(--r-m, 22px);
+  border: 1px solid var(--glass-line);
+}
+.hs-cycle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.hs-cycle-head .eyebrow { margin: 0; }
+.hs-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.hs-tab {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--line-strong);
+  background: var(--glass);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+.hs-tab:hover { border-color: var(--gold); color: var(--ink); }
+.hs-tab.is-active {
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  border-color: var(--btn-bg);
+}
+.hs-progress {
+  margin: 18px 0 16px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+.hs-progress-bar {
+  display: block;
+  width: 34%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sky) 0%, var(--gold) 100%);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hs-phase-copy strong {
+  display: block;
+  font-size: 1rem;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.hs-phase-copy p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  max-width: 72ch;
+}
+.hs-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+.hs-pillar {
+  padding: clamp(20px, 2.8vw, 26px);
+  border-radius: var(--r-m, 22px);
+  border: 1px solid var(--glass-line);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.hs-pillar:hover { transform: translateY(-3px); box-shadow: var(--glass-shadow-sm); }
+.hs-ic {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+  margin-bottom: 14px;
+}
+.hs-ic svg { width: 20px; height: 20px; }
+.hs-pillar h3 { margin: 0 0 8px; font-size: 1.05rem; color: var(--ink); }
+.hs-pillar p { margin: 0; font-size: 0.88rem; line-height: 1.6; color: var(--ink-2); }
+@media (max-width: 860px) {
+  .hs-pillars { grid-template-columns: 1fr; }
+  .hs-bg-img { object-position: 72% center; opacity: 0.85; }
+  .hs-banner::before {
+    background: linear-gradient(180deg, rgba(251, 248, 243, 0.92) 0%, rgba(251, 248, 243, 0.78) 65%, rgba(251, 248, 243, 0.4) 100%);
+  }
+  [data-theme="evening"] .hs-banner::before {
+    background: linear-gradient(180deg, rgba(11, 31, 49, 0.92) 0%, rgba(11, 31, 49, 0.76) 65%, rgba(11, 31, 49, 0.42) 100%);
+  }
+}

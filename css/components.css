@@ -59,6 +59,7 @@
 [data-fx="medium"] .aurora .blob { filter: blur(52px); }
 [data-fx="light"] .aurora .blob { filter: blur(44px); animation: none; }
 
+.journey-canvas { display: none !important; }
 .grain {
   position: fixed; inset: 0; z-index: var(--z-grain); pointer-events: none;
   background-image: var(--grain); background-repeat: repeat; background-size: 240px 240px;
