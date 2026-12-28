@@ -2,10 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": ".",
   "cleanUrls": true,
-  "trailingSlash": false,
-  "rewrites": [
-    { "source": "/admin", "destination": "/admin-hosting-unavailable.html" },
-    { "source": "/admin/", "destination": "/admin-hosting-unavailable.html" },
-    { "source": "/admin.html", "destination": "/admin-hosting-unavailable.html" }
-  ]
+  "trailingSlash": false
 }
