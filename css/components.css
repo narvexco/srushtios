@@ -3,11 +3,33 @@
    sticky mobile CTA, cursor, booking dialog, chat assistant
    ========================================================================== */
 
-/* ---------- Backdrop: aurora + grain ---------- */
+/* ---------- Backdrop: aurora + editorial glowing medical silhouette + grain ---------- */
 .aurora {
   position: fixed; inset: 0; z-index: 0; overflow: hidden;
   background: var(--aurora-base); pointer-events: none;
   transition: background 0.6s var(--ease-soft);
+}
+.aurora::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: url("../assets/clinic-hero-bg.jpg") right center / cover no-repeat;
+  opacity: 0.68;
+  pointer-events: none;
+  transition: opacity 0.6s var(--ease-soft), filter 0.6s var(--ease-soft);
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.42) 38%, rgba(0, 0, 0, 0.96) 72%, #000 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.42) 38%, rgba(0, 0, 0, 0.96) 72%, #000 100%);
+}
+[data-theme="evening"] .aurora::after {
+  opacity: 0.24;
+  mix-blend-mode: screen;
+  filter: hue-rotate(8deg) saturate(1.18) contrast(1.12) brightness(0.9);
+}
+@media (max-width: 768px) {
+  .aurora::after {
+    background-position: 72% top;
+    opacity: 0.45;
+  }
+  [data-theme="evening"] .aurora::after { opacity: 0.2; }
 }
 .aurora .blob { position: absolute; border-radius: 50%; filter: blur(64px); will-change: transform; }
 .aurora .a {
