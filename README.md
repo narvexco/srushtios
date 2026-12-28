@@ -121,6 +121,7 @@ click-srushti/
 ├─ assets/                  real photos go here (see assets/README.md)
 ├─ content/placeholders.md  everything the clinic still needs to supply
 ├─ docs/phase-1-checklist.md  what was tested in Phase 1 and the results
+├─ docs/voice-receptionist-setup.md  safe AI phone-receptionist brief and activation requirements
 └─ preview/                 screenshots from the verification runs (safe to delete)
 ```
 
@@ -166,3 +167,4 @@ Full record: `docs/phase-1-checklist.md`. Screenshots: `preview/`.
 4. **Phase 4 — local CRM complete.** SQLite, session-based staff login, flexible availability requests, staff slot selection, appointment desk, audit log, and local WhatsApp outbox are available.
 5. **Phase 5 — integration code ready; provider setup pending.** Configure Meta credentials and submit/approve the transactional templates before live Cloud sends.
 6. **Phase 6 — local hardening is in place; production setup pending.** Confirm working days and legal copy, then provide the clinic domain and hosting/backup configuration before publishing.
+7. **AI phone receptionist — setup brief ready; not connected.** A live inbound agent needs a voice provider, a public n8n webhook, a persistent hosted clinic API, and a compatible route for the clinic's phone number. See `docs/voice-receptionist-setup.md`.
