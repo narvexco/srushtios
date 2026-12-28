@@ -20,15 +20,16 @@ Use this as the initial voice-agent instruction:
 
 1. The clinic's inbound number routes to a voice provider that supports live inbound AI calls.
 2. The voice agent answers with the instructions above, collects a minimal callback/availability request, and tells the caller it is not confirmed yet.
-3. For availability or booking actions, the agent calls an authenticated n8n webhook. n8n must only create a request in the clinic's production appointment API; it must never directly confirm a slot.
-4. After the call, a separate n8n workflow sends the clinic a brief callback alert and stores only the minimum appointment-request fields needed by staff.
-5. Staff confirm the time in the clinic system and contact the caller. The AI can say a slot is confirmed only after the production appointment API returns a confirmed booking.
+3. Website and phone requests use one production appointment API/database. The API records each once with its source (`website` or `voice`) and keeps it in `new` / awaiting-clinic-confirmation status. The call provider's call ID acts as an idempotency key so a webhook retry cannot create a duplicate.
+4. After a new request is saved, the server sends the doctor's WhatsApp Business number a short alert: `New appointment request from {{name}} ({{ref}}). Please review and confirm in the clinic desk.` If delivery fails, it stays in the CRM outbox for staff. WhatsApp Cloud API credentials and a suitable approved template are required for automated delivery.
+5. Staff confirm or reschedule in the clinic system and contact the caller. The AI can say a slot is confirmed only after the production appointment API returns a confirmed booking.
 
 ## What is needed before activation
 
 - A publicly reachable n8n instance and its production webhook URL.
 - A voice provider account and its API credentials, entered directly in that provider's credential settings rather than in chat or source files.
 - A phone-number route. For the clinic's existing Indian number, the carrier must support forwarding or SIP routing to the chosen voice provider. The provider must support the number's country and the caller ID path.
+- A WhatsApp Business Platform setup with the clinic number, doctor recipient and credentials for sending the internal appointment alert.
 - A hosted production appointment API with persistent storage. The current Vercel deployment is static and does not have this API.
 - Clinic-approved hours, supported languages, staff transfer/callback number, and the call disclosure/retention policy.
 
@@ -45,6 +46,12 @@ Do not point the clinic's Indian number at Vapi. Plivo's current India voice-age
 The practical route is an India-region cloud voice number and SIP trunk, connected to an India-region voice agent. Keep the existing mobile/WhatsApp number unless its carrier confirms call forwarding to that trunk and quotes the forwarding charges. Indian number rental requires provider KYC; Plivo documents individual and business KYC paths in [India Number KYC](https://docs.plivo.com/docs/numbers/rent-india-numbers). Number rental, call minutes, AI usage and hosting may all have charges, so this is not a zero-cost production setup. Plivo currently lists domestic number rental at ₹200/month; check the provider's live quote before ordering in [India phone-number pricing](https://www.plivo.com/phone-numbers/pricing/in/).
 
 n8n can then run in an India-region host for appointment requests and post-call notifications. It still needs a public HTTPS webhook and the clinic's persistent appointment API; the static Vercel deployment does not supply that API today.
+
+## What can be free
+
+The self-hosted n8n Community edition is free for workflows used by the clinic on infrastructure the clinic controls. A free n8n license does not include a hosted server, a phone number, call minutes, or AI speech/model usage. See [n8n's free self-hosting terms](https://support.n8n.io/article/can-i-get-n-8-n-for-free).
+
+To keep a phone receptionist running in production, the clinic still needs a compliant Indian number or SIP route, an India-capable voice agent, a persistent database/API, and WhatsApp Business API access. Some vendors offer trial credits, but those do not make recurring patient calls or the whole workflow free.
 
 ## Activation checklist
 
