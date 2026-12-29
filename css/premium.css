@@ -366,13 +366,49 @@ html.is-loading .journey-canvas { visibility: hidden; }
 .holo-note[hidden] { display: none; }
 .plan-card { overflow: hidden; }
 
-/* ---------- Depth gallery ---------- */
+/* ---------- Depth gallery: 3D cards for the illustrative clinic photos ---------- */
+.gal-chip, .gal-tag { transform: translateZ(26px); }
 .gal-grid--depth { perspective: 1200px; }
-@media (min-width: 620px) {
-  .gal-grid--depth .gal-tile:nth-child(2) { margin-top: 28px; }
-  .gal-grid--depth .gal-tile:nth-child(3) { margin-top: -6px; }
-}
+.gal-tile[data-tilt] { transform-style: preserve-3d; }
 .gal-media { transform-style: preserve-3d; }
+@media (min-width: 620px) {
+  .gal-grid--depth .gal-tile:nth-child(1) { margin-top: 18px; rotate: y 8deg; }
+  .gal-grid--depth .gal-tile:nth-child(2) { margin-top: 46px; }
+  .gal-grid--depth .gal-tile:nth-child(3) { margin-top: 6px; rotate: y -8deg; }
+  .gal-grid--depth .gal-tile:nth-child(1) .gal-media { box-shadow: 20px 26px 46px -26px rgba(23, 50, 77, .55), var(--glass-inset); }
+  .gal-grid--depth .gal-tile:nth-child(2) .gal-media { box-shadow: 0 38px 56px -26px rgba(23, 50, 77, .62), var(--glass-inset); }
+  .gal-grid--depth .gal-tile:nth-child(3) .gal-media { box-shadow: -20px 26px 46px -26px rgba(23, 50, 77, .55), var(--glass-inset); }
+  .gal-grid--depth .gal-tile:hover .gal-media,
+  .gal-grid--depth .gal-tile.is-tilting .gal-media { box-shadow: 0 44px 66px -28px rgba(23, 50, 77, .68), var(--glass-inset), 0 0 0 1px color-mix(in srgb, var(--gold) 42%, transparent); }
+}
+@keyframes galFloat {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -9px; }
+}
+@media (min-width: 620px) {
+  html:not([data-motion="reduced"]) .gal-grid--depth .gal-tile { animation: galFloat 7.5s ease-in-out infinite; }
+  html:not([data-motion="reduced"]) .gal-grid--depth .gal-tile:nth-child(2) { animation-delay: -2.5s; }
+  html:not([data-motion="reduced"]) .gal-grid--depth .gal-tile:nth-child(3) { animation-delay: -5s; }
+}
+/* Contact photo: same tilted depth treatment + glare */
+.c-photo[data-tilt] { rotate: x 1.5deg; transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease); }
+.c-photo.is-tilting .gal-glare, .fol-real.is-tilting .gal-glare { opacity: 1; }
+.c-photo .c-photo-media img { object-position: 50% 44%; }
+@media (min-width: 620px) {
+  html:not([data-motion="reduced"]) .c-photo[data-tilt] { animation: galFloat 8.5s ease-in-out infinite; }
+}
+/* Follicle real-photo card: subtle 3D lean */
+.fol-real[data-tilt] { rotate: x 1.5deg; transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease); }
+.fol-real[data-tilt].is-tilting { transition: transform 0.08s linear, box-shadow 0.4s var(--ease); }
+html[data-motion="reduced"] .gal-grid--depth .gal-tile,
+html[data-motion="reduced"] .c-photo[data-tilt],
+html[data-motion="reduced"] .fol-real[data-tilt],
+html[data-motion="reduced"] .gal-media img { rotate: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gal-grid--depth .gal-tile, .c-photo[data-tilt], .fol-real[data-tilt] { rotate: none !important; animation: none !important; }
+  .gal-media img, .fol-real-media img { transform: none !important; }
+  .gal-chip, .gal-tag { transform: none !important; }
+}
 
 /* ---------- Live availability card (booking section) ---------- */
 .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

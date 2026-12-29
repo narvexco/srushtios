@@ -784,8 +784,15 @@ html[data-light="sage"] {
 }
 .six-panel img.is-active { opacity: 1; transform: scale(1.012); }
 .six-panel img[src*="dr-sejal"] { object-position: 50% 16%; }
-.six-panel img[src*="clinic-hero-bg"] { object-position: 68% 50%; }
-.six-panel img[src*="prp-scalp-application"] { object-position: 56% 50%; }
+.six-panel img[src*="step-concern-mirror"] { object-position: 38% 42%; }
+.six-panel img[src*="step-concern-brush"] { object-position: 32% 50%; }
+.six-panel img[src*="step-diary-call"] { object-position: 30% 36%; }
+.six-panel img[src*="step-diary-desk"] { object-position: 52% 50%; }
+.six-panel img[src*="step-diary-reception"] { object-position: 64% 36%; }
+.six-panel img[src*="step-meet-consult"] { object-position: 55% 32%; }
+.six-panel img[src*="step-options-scan"] { object-position: 68% 36%; }
+.six-panel img[src*="step-confirm-chat"], .six-panel img[src*="step-confirm-typing"] { object-position: 50% 46%; }
+.six-panel img[src*="prp-consultation"] { object-position: 56% 42%; }
 
 /* ==========================================================================
    4. GLOW CTA — closing light-bar picker

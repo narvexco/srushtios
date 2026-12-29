@@ -39,7 +39,14 @@ window.CS_CONFIG = {
     cutout: 'public/images/dr-sejal-profile.webp',
     doctorPhoto: 'public/images/dr-sejal-profile.webp',
     floorPlan: '',         /* assets/floor-plan.png when the real plan is shared */
-    gallery: []            /* [{ src, alt }] real clinic photos with permission */
+    /* Illustrative stock photos sourced from Unsplash (see CREDITS.md). They are clearly labelled
+       as illustrative and are NOT Srushti Clinic, its staff or its patients. Replace with real
+       clinic photographs once the clinic supplies them. */
+    gallery: [
+      { src: 'public/images/clinic-exterior.webp', alt: 'Illustrative stock photo of a modern hospital-style building with a covered entrance — not Srushti Clinic.' },
+      { src: 'public/images/clinic-reception.webp', alt: 'Illustrative stock photo of a bright, plant-filled waiting lounge with white chairs — not Srushti Clinic.' },
+      { src: 'public/images/clinic-consultation.webp', alt: 'Illustrative stock photo of a clinician writing notes during a consultation — not Dr. Sejal, Srushti Clinic or its patients.' }
+    ]
   },
 
   copy: {

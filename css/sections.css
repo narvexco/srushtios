@@ -254,6 +254,25 @@ main { position: relative; z-index: 1; }
   border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
 }
 
+/* Real scalp & hair photograph reference card (illustrative stock, not a patient photo) */
+.fol-real {
+  margin: 20px 0 0; padding: 10px; border-radius: 24px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--glass) 74%, transparent);
+  box-shadow: var(--glass-shadow-sm), var(--glass-inset);
+  transform-style: preserve-3d;
+}
+.fol-real-media {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px;
+  background: #101722; transform-style: preserve-3d;
+}
+.fol-real-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 46%; transition: transform 0.8s var(--ease); }
+.fol-real:hover .fol-real-media img { transform: scale(1.05); }
+.fol-real-media .gal-tag { top: 10px; left: 10px; }
+.fol-real-cap { display: grid; gap: 3px; padding: 10px 6px 4px; font-size: 0.84rem; color: var(--ink-2); }
+.fol-real-cap strong { font-size: 0.84rem; letter-spacing: 0.01em; color: var(--ink); }
+.fol-real-cap .note { font-size: 0.76rem; line-height: 1.5; }
+
 /* ---------- Services ---------- */
 .svc-grid { display: grid; gap: 16px; }
 @media (min-width: 760px) { .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -303,7 +322,8 @@ main { position: relative; z-index: 1; }
 .gal-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
 @media (min-width: 620px) { .gal-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 619px) {
-  .gal-tile:nth-child(n + 2) { display: none; }
+  .gal-grid { gap: 12px; }
+  .gal-tile .gal-media { aspect-ratio: 16 / 11; border-radius: 20px; }
 }
 .gal-tile { margin: 0; }
 .gal-media {
@@ -316,7 +336,8 @@ main { position: relative; z-index: 1; }
   transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
 }
 .gal-tile:hover .gal-media { transform: translateY(-4px); box-shadow: var(--glass-shadow), var(--glass-inset); }
-.gal-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gal-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s var(--ease); }
+.gal-tile:hover .gal-media img, .c-photo:hover .gal-media img { transform: scale(1.055); }
 .gal-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
 .gal-empty svg { width: 36px; height: 36px; color: var(--ink-3); }
 .gal-empty .ph { font-size: 0.84rem; }
@@ -325,7 +346,17 @@ main { position: relative; z-index: 1; }
   background: var(--glass-strong); border: 1px solid var(--glass-line);
   font-size: 0.68rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: transform 0.5s var(--ease);
 }
+.gal-tag {
+  position: absolute; top: 12px; left: 12px; z-index: 2; max-width: calc(100% - 24px); padding: 5px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--glass-strong) 86%, var(--gold-soft)); border: 1px solid color-mix(in srgb, var(--gold) 52%, transparent);
+  font-size: 0.6rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.25; color: var(--gold-ink);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  transition: transform 0.5s var(--ease);
+}
+.gal-media:hover .gal-chip { transform: translateZ(26px) translateY(-3px); }
+.gal-media:hover .gal-tag { transform: translateZ(30px) translateY(-2px); }
 
 /* ---------- Reviews (only when permissioned) ---------- */
 .review-grid { display: grid; gap: 16px; }

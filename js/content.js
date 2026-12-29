@@ -147,6 +147,7 @@
           '<div class="gal-media' + (src ? '' : ' gal-empty') + '">' +
             (src ? '<img src="' + esc(src) + '" alt="' + esc((realGallery[i] && realGallery[i].alt) || g.label) + '" loading="lazy" decoding="async">' :
               ICON.img + '<span class="ph">' + esc(g.placeholder) + '</span>') +
+            (src ? '<span class="gal-tag">Illustrative stock photo</span>' : '') +
             '<span class="gal-chip">' + esc(g.label) + '</span>' +
             '<span class="gal-glare" aria-hidden="true"></span>' +
           '</div>' +
@@ -237,7 +238,7 @@
         '<p class="c-value">' + val + '</p>' +
       '</article>';
     }).join('');
-    /* One clearly-labelled placeholder for a real clinic photo (never stock imagery). */
+    /* Illustrative exterior stock photo fills the last-row slot (clearly labelled as not Srushti Clinic); swap for a real clinic photo when supplied. */
     var realGallery = (cfg.assets.gallery || []).filter(function (g) { return g && real(g.src); });
     var g0 = (cfg.copy.gallery || [])[0] || { key: 'exterior', label: 'Exterior', placeholder: '[[CLINIC_PHOTO — exterior]]' };
     var g0real = realGallery[0];
@@ -246,6 +247,7 @@
         '<div class="gal-media c-photo-media' + (g0real ? '' : ' gal-empty') + '" data-gallery-kind="' + esc(g0.key) + '">' +
           (g0real ? '<img src="' + esc(g0real.src) + '" alt="' + esc(real(g0real.alt) ? g0real.alt : g0.label) + '" loading="lazy" decoding="async">' :
             ICON.img + '<span class="ph">' + esc(g0.placeholder) + '</span>') +
+          (g0real ? '<span class="gal-tag">Illustrative stock photo — not Srushti Clinic</span>' : '') +
           '<span class="gal-chip">' + esc(g0.label) + '</span>' +
           '<span class="gal-glare" aria-hidden="true"></span>' +
         '</div>' +
