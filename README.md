@@ -97,12 +97,15 @@ Plain scripts (no ES modules) at the end of `<body>`, all under the `window.CS` 
 | `js/theme.js` | day/evening theme, `meta[name=theme-color]`, `aria-pressed` |
 | `js/content.js` | renders every data-driven section, escapes text, wraps `[[…]]` in `.ph`, builds JSON-LD |
 | `js/fx.js` | effect level, reveals, parallax, dock scroll-spy, magnetic cursor, tilt, ripples, sounds, FAQ accordions, mobile menu |
-| `js/loader-shell.js` | Accessible loader shell and progress events |
-| `js/three-loader.js` | Optional 3D stethoscope loader |
+| `js/loader-shell.js` | Loader counter/ring, hard-cap timer and progress events (stethoscope art is `public/images/stethoscope-3d.webp`) |
+| `js/cms.js` | Applies website-content overrides from `/api/site-content` (or a local draft with `?cms-preview=1`) |
+| `js/site-content-registry.js` | Generated list of editable website fields (built by `scripts/build-content-registry.js`) |
 | `js/journey3d.js`, `js/prp3d.js`, `js/follicle3d.js` | Optional scroll journey and interactive illustrations |
 | `js/booking.js` | availability request dialog, validation, WhatsApp draft, pass panel (`CS.booking`) |
 | `js/chat.js` | Srushti Assistant widget (`CS.chat`) |
-| `js/admin.js` | staff sign-in, CRM screens, appointment actions, settings and outbox |
+| `js/admin.js` | staff sign-in, CRM screens, appointment actions, settings and outbox (static preview mode uses labelled sample data) |
+| `js/admin-wa.js` | Settings → WhatsApp connection: credentials, webhook token, template sync and auto-confirm |
+| `js/admin-content.js` | Settings → Website content: grouped text/translation/image editor |
 | `js/main.js` | applies saved language/theme, draws the illustrative calendar, WebGL capability hook |
 
 CSS: `tokens.css` (variables) → `base.css` (reset, type, utilities, buttons, reveals) → `components.css` (aurora, loader, header, dock, dialog, chat, cards) → `sections.css` (per-section layout); `admin.css` styles the clinic desk.

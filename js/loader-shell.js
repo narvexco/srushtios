@@ -81,8 +81,6 @@
     raf = window.requestAnimationFrame(tick);
   }
 
-  var skipBtn = doc.getElementById('loaderSkip');
-  if (skipBtn) skipBtn.addEventListener('click', function () { finish(true); });
   draw(0);
   /* hard cap on a timer (not rAF) so a paused/throttled tab still releases the page */
   hardTimer = window.setTimeout(function () { finish(true); }, HARD_CAP_MS);

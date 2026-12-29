@@ -350,7 +350,7 @@
       }
     }
 
-    var HOT = 'a, button, [role="button"], label.choice, .faq-q, [data-tilt], [data-magnetic], .slot-chip, .cal-day, .fl-btn, .prp-step, .holo-stage, .chat-fab, .loader-skip';
+    var HOT = 'a, button, [role="button"], label.choice, .faq-q, [data-tilt], [data-magnetic], .slot-chip, .cal-day, .fl-btn, .prp-step, .holo-stage, .chat-fab';
     var TEXT = 'input[type="text"], input[type="tel"], input[type="date"], input[type="email"], input:not([type]), textarea, [contenteditable="true"]';
 
     doc.addEventListener('pointermove', function (e) {

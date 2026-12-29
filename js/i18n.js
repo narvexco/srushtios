@@ -90,7 +90,7 @@
       'chat.humanReply': 'For medical questions or to talk to the clinic, please use the contact options below.',
       'chat.fallback': 'I can only answer a few approved questions and I cannot give medical advice. For anything about your health, please share it with the clinic directly.',
       'chat.openForm': 'Open booking form', 'chat.goContact': 'Go to contact section',
-      'loader.aria': 'Loading Srushti Clinic', 'loader.skip': 'Skip',
+      'loader.aria': 'Loading Srushti Clinic',
       'loader.label1': 'Warming up the stethoscope', 'loader.label2': 'Checking every detail', 'loader.label3': 'Preparing your visit', 'loader.label4': 'Welcome to Srushti Clinic'
     },
     hi: {
@@ -180,7 +180,7 @@
       'chat.humanReply': 'चिकित्सा संबंधी प्रश्नों या क्लिनिक से बात करने के लिए नीचे दिए विकल्पों का उपयोग करें।',
       'chat.fallback': 'मैं केवल कुछ स्वीकृत प्रश्नों के उत्तर दे सकता/सकती हूँ और चिकित्सा सलाह नहीं दे सकता/सकती। स्वास्थ्य से जुड़ा कोई भी प्रश्न कृपया सीधे क्लिनिक से साझा करें।',
       'chat.openForm': 'बुकिंग फ़ॉर्म खोलें', 'chat.goContact': 'संपर्क अनुभाग पर जाएँ',
-      'loader.aria': 'Srushti Clinic लोड हो रहा है', 'loader.skip': 'छोड़ें',
+      'loader.aria': 'Srushti Clinic लोड हो रहा है',
       'loader.label1': 'स्टेथोस्कोप तैयार हो रहा है', 'loader.label2': 'हर विवरण की जाँच', 'loader.label3': 'आपकी विज़िट की तैयारी', 'loader.label4': 'श्रुष्टि क्लिनिक में आपका स्वागत है'
     },
     mr: {
@@ -270,7 +270,7 @@
       'chat.humanReply': 'वैद्यकीय प्रश्नांसाठी किंवा क्लिनिकशी बोलण्यासाठी खालील पर्याय वापरा.',
       'chat.fallback': 'मी फक्त काही मंजूर प्रश्नांची उत्तरे देऊ शकतो/शकते आणि वैद्यकीय सल्ला देऊ शकत नाही. आरोग्याविषयीचा कोणताही प्रश्न कृपया थेट क्लिनिकला सांगा.',
       'chat.openForm': 'बुकिंग फॉर्म उघडा', 'chat.goContact': 'संपर्क विभागात जा',
-      'loader.aria': 'Srushti Clinic लोड होत आहे', 'loader.skip': 'वगळा',
+      'loader.aria': 'Srushti Clinic लोड होत आहे',
       'loader.label1': 'स्टेथोस्कोप तयार होत आहे', 'loader.label2': 'प्रत्येक तपशील तपासत आहोत', 'loader.label3': 'तुमच्या भेटीची तयारी', 'loader.label4': 'श्रुष्टी क्लिनिकमध्ये तुमचे स्वागत आहे'
     }
   };
