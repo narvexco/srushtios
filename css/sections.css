@@ -234,9 +234,11 @@ main { position: relative; z-index: 1; }
     color-mix(in srgb, var(--beige) 46%, transparent);
 }
 .fol-chip { position: absolute; top: 14px; left: 14px; z-index: 2; }
-.fol-svg { width: min(100%, 288px); height: auto; color: var(--ink); }
+.fol-svg { width: min(100%, 420px); height: auto; aspect-ratio: 560 / 620; color: var(--ink); }
 .fol-dot { fill: var(--bg-2); stroke: var(--gold-ink); stroke-width: 1.4; }
-.fol-dot-t { font-family: var(--font-body); font-size: 9.5px; font-weight: 600; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.fol-dot.is-active { fill: var(--btn-bg); stroke: var(--gold); }
+.fol-dot-t { font-family: var(--font-body); font-size: 15px; font-weight: 600; fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.fol-dot.is-active + .fol-dot-t { fill: var(--btn-ink); }
 .fol-papilla { fill: var(--gold); fill-opacity: 0.6; stroke: currentColor; stroke-opacity: 0.5; stroke-width: 1.3; }
 .fol-vessel { fill: none; stroke: #c47070; stroke-width: 2; stroke-linecap: round; }
 [data-theme="evening"] .fol-vessel { stroke: #e39b9b; }

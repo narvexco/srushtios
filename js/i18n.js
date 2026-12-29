@@ -31,7 +31,7 @@
       'prp.note': 'Results vary from person to person. This overview is general information, not a promise of outcome.',
       'prp.step1': 'Consultation and suitability', 'prp.step2': 'Blood sample and preparation', 'prp.step3': 'Scalp application and follow-up',
       'follicle.title': 'The hair follicle', 'follicle.eyebrow': 'Hair & scalp',
-      'follicle.chip': 'Illustration',
+      'follicle.chip': '3D illustration',
       'follicle.hint': 'A schematic illustration, not a medical image. Rotate, zoom and tap labels in the interactive 3D version (Phase 3).',
       'follicle.l1': 'Hair shaft', 'follicle.l2': 'Sebaceous gland', 'follicle.l3': 'Hair follicle', 'follicle.l4': 'Dermal papilla', 'follicle.l5': 'Blood supply',
       'services.title': 'Services',
@@ -91,7 +91,7 @@
       'chat.fallback': 'I can only answer a few approved questions and I cannot give medical advice. For anything about your health, please share it with the clinic directly.',
       'chat.openForm': 'Open booking form', 'chat.goContact': 'Go to contact section',
       'loader.aria': 'Loading Srushti Clinic', 'loader.skip': 'Skip',
-      'loader.label1': 'Preparing the studio', 'loader.label2': 'Loading typefaces', 'loader.label3': 'Polishing the glass', 'loader.label4': 'Ready'
+      'loader.label1': 'Warming up the stethoscope', 'loader.label2': 'Checking every detail', 'loader.label3': 'Preparing your visit', 'loader.label4': 'Welcome to Srushti Clinic'
     },
     hi: {
       'a11y.skip': 'मुख्य सामग्री पर जाएँ',
@@ -121,7 +121,7 @@
       'prp.note': 'परिणाम हर व्यक्ति में अलग होते हैं। यह जानकारी सामान्य है और किसी परिणाम का वादा नहीं है।',
       'prp.step1': 'परामर्श और उपयुक्तता', 'prp.step2': 'रक्त का नमूना और तैयारी', 'prp.step3': 'स्कैल्प पर प्रक्रिया और फॉलो-अप',
       'follicle.title': 'रोमकूप (फॉलिकल)', 'follicle.eyebrow': 'बाल और स्कैल्प',
-      'follicle.chip': 'चित्रण',
+      'follicle.chip': '3D चित्रण',
       'follicle.hint': 'यह एक योजनाबद्ध चित्रण है, चिकित्सा छवि नहीं। घुमाना, ज़ूम और लेबल टैप करना इंटरैक्टिव 3D संस्करण (चरण 3) में उपलब्ध होगा।',
       'follicle.l1': 'बाल का तना', 'follicle.l2': 'तैलग्रंथि', 'follicle.l3': 'रोमकूप', 'follicle.l4': 'डर्मल पैपिला', 'follicle.l5': 'रक्त आपूर्ति',
       'services.title': 'सेवाएँ',
@@ -181,7 +181,7 @@
       'chat.fallback': 'मैं केवल कुछ स्वीकृत प्रश्नों के उत्तर दे सकता/सकती हूँ और चिकित्सा सलाह नहीं दे सकता/सकती। स्वास्थ्य से जुड़ा कोई भी प्रश्न कृपया सीधे क्लिनिक से साझा करें।',
       'chat.openForm': 'बुकिंग फ़ॉर्म खोलें', 'chat.goContact': 'संपर्क अनुभाग पर जाएँ',
       'loader.aria': 'Srushti Clinic लोड हो रहा है', 'loader.skip': 'छोड़ें',
-      'loader.label1': 'स्टूडियो तैयार हो रहा है', 'loader.label2': 'फ़ॉन्ट लोड हो रहे हैं', 'loader.label3': 'ग्लास पॉलिश हो रहा है', 'loader.label4': 'तैयार'
+      'loader.label1': 'स्टेथोस्कोप तैयार हो रहा है', 'loader.label2': 'हर विवरण की जाँच', 'loader.label3': 'आपकी विज़िट की तैयारी', 'loader.label4': 'श्रुष्टि क्लिनिक में आपका स्वागत है'
     },
     mr: {
       'a11y.skip': 'मुख्य मजकुरावर जा',
@@ -211,7 +211,7 @@
       'prp.note': 'निकाल प्रत्येक व्यक्तीत वेगळे असतात. ही माहिती सामान्य स्वरूपाची आहे आणि कोणत्याही निकालाचे आश्वासन नाही.',
       'prp.step1': 'सल्ला आणि योग्यता', 'prp.step2': 'रक्ताचा नमुना आणि तयारी', 'prp.step3': 'स्कॅल्प प्रक्रिया आणि फॉलो-अप',
       'follicle.title': 'केसाचे मूळ (फॉलिकल)', 'follicle.eyebrow': 'केस आणि टाळ',
-      'follicle.chip': 'चित्रण',
+      'follicle.chip': '3D चित्रण',
       'follicle.hint': 'हे एक सोपे चित्रण आहे, वैद्यकीय प्रतिमा नाही. फिरवणे, झूम आणि लेबल टॅप करणे इंटरअॅक्टिव्ह 3D आवृत्तीत (टप्पा 3) उपलब्ध होईल.',
       'follicle.l1': 'केसाचा दांडा', 'follicle.l2': 'तेलग्रंथी', 'follicle.l3': 'केसाचे मूळ', 'follicle.l4': 'डर्मल पॅपिला', 'follicle.l5': 'रक्तपुरवठा',
       'services.title': 'सेवा',
@@ -271,7 +271,7 @@
       'chat.fallback': 'मी फक्त काही मंजूर प्रश्नांची उत्तरे देऊ शकतो/शकते आणि वैद्यकीय सल्ला देऊ शकत नाही. आरोग्याविषयीचा कोणताही प्रश्न कृपया थेट क्लिनिकला सांगा.',
       'chat.openForm': 'बुकिंग फॉर्म उघडा', 'chat.goContact': 'संपर्क विभागात जा',
       'loader.aria': 'Srushti Clinic लोड होत आहे', 'loader.skip': 'वगळा',
-      'loader.label1': 'स्टुडिओ तयार होत आहे', 'loader.label2': 'फॉन्ट लोड होत आहेत', 'loader.label3': 'ग्लास पॉलिश होत आहे', 'loader.label4': 'तयार'
+      'loader.label1': 'स्टेथोस्कोप तयार होत आहे', 'loader.label2': 'प्रत्येक तपशील तपासत आहोत', 'loader.label3': 'तुमच्या भेटीची तयारी', 'loader.label4': 'श्रुष्टी क्लिनिकमध्ये तुमचे स्वागत आहे'
     }
   };
 
@@ -317,5 +317,5 @@
     for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) DICT[lang][k] = extra[k];
   }
   window.CS = window.CS || {};
-  window.CS.i18n = { t: t, setLang: setLang, apply: apply, getLang: function () { return lang; }, langs: LANGS, add: add };
+  window.CS.i18n = { t: t, setLang: setLang, apply: apply, getLang: function () { return lang; }, langs: LANGS, add: add, dicts: function () { return JSON.parse(JSON.stringify(DICT)); } };
 })();

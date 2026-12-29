@@ -400,7 +400,7 @@
   }
 
   /* ---- Holographic floor plan (CSS-3D): drag / arrow keys / double-click reset ---- */
-  var holo = { stage: null, floor: null, rz: -28, rx: 58, tz: -28, tx: 58, drag: false, sx: 0, sy: 0, bz: 0, bx: 0, on: false, raf: 0, t0: 0, seen: false, io: null };
+  var holo = { stage: null, floor: null, rz: -28, rx: 58, tz: -28, tx: 58, drag: false, sx: 0, sy: 0, bz: 0, bx: 0, on: false, raf: 0, t0: 0, seen: false, io: null, model: false, defRz: -28, defRx: 58, minRz: -82, maxRz: 22, minRx: 34, maxRx: 74 };
 
   function holoApply(now) {
     if (!holo.floor) { holo.raf = 0; return; }
@@ -427,7 +427,15 @@
     if (stage === holo.stage) return;
     holo.stage = stage;
     holo.floor = stage.querySelector('.holo-floor');
-    holo.rz = holo.tz = -28; holo.rx = holo.tx = 58; holo.drag = false;
+    holo.model = !!(holo.floor && holo.floor.classList.contains('holo-floor--model'));
+    /* a pre-rendered 3D model already looks down at the plan; keep its tilt gentle so it reads clearly */
+    holo.defRz = holo.model ? -14 : -28;
+    holo.defRx = holo.model ? 15 : 58;
+    holo.minRz = holo.model ? -44 : -82;
+    holo.maxRz = holo.model ? 24 : 22;
+    holo.minRx = holo.model ? 2 : 34;
+    holo.maxRx = holo.model ? 40 : 74;
+    holo.rz = holo.tz = holo.defRz; holo.rx = holo.tx = holo.defRx; holo.drag = false;
     if (holo.io) holo.io.disconnect();
     if ('IntersectionObserver' in window) {
       holo.io = new IntersectionObserver(function (en) { holo.on = en[0].isIntersecting; if (holo.on) holoKick(); }, { threshold: 0.05 });
@@ -448,8 +456,8 @@
   doc.addEventListener('pointermove', function (e) {
     if (!holo.drag) return;
     var dx = e.clientX - holo.sx, dy = e.clientY - holo.sy;
-    holo.tz = Math.max(-82, Math.min(22, holo.bz + dx * 0.22));
-    holo.tx = Math.max(34, Math.min(74, holo.bx - dy * 0.2));
+    holo.tz = Math.max(holo.minRz, Math.min(holo.maxRz, holo.bz + dx * (holo.model ? 0.18 : 0.22)));
+    holo.tx = Math.max(holo.minRx, Math.min(holo.maxRx, holo.bx - dy * (holo.model ? 0.14 : 0.2)));
   }, { passive: true });
   function holoEnd() {
     if (!holo.drag) return;
@@ -460,17 +468,17 @@
   doc.addEventListener('pointerup', holoEnd);
   doc.addEventListener('pointercancel', holoEnd);
   doc.addEventListener('dblclick', function (e) {
-    if (e.target.closest && e.target.closest('.holo-stage')) { holo.tz = -28; holo.tx = 58; holoKick(); }
+    if (e.target.closest && e.target.closest('.holo-stage')) { holo.tz = holo.defRz; holo.tx = holo.defRx; holoKick(); }
   });
   doc.addEventListener('keydown', function (e) {
     var stage = e.target.closest && e.target.closest('.holo-stage');
     if (!stage) return;
     holoSync();
-    if (e.key === 'ArrowLeft') { holo.tz = Math.max(-82, holo.tz - 7); holoKick(); e.preventDefault(); }
-    else if (e.key === 'ArrowRight') { holo.tz = Math.min(22, holo.tz + 7); holoKick(); e.preventDefault(); }
-    else if (e.key === 'ArrowUp') { holo.tx = Math.max(34, holo.tx - 4); holoKick(); e.preventDefault(); }
-    else if (e.key === 'ArrowDown') { holo.tx = Math.min(74, holo.tx + 4); holoKick(); e.preventDefault(); }
-    else if (e.key === 'Home' || e.key === '0') { holo.tz = -28; holo.tx = 58; holoKick(); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { holo.tz = Math.max(holo.minRz, holo.tz - 7); holoKick(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { holo.tz = Math.min(holo.maxRz, holo.tz + 7); holoKick(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { holo.tx = Math.max(holo.minRx, holo.tx - 4); holoKick(); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { holo.tx = Math.min(holo.maxRx, holo.tx + 4); holoKick(); e.preventDefault(); }
+    else if (e.key === 'Home' || e.key === '0') { holo.tz = holo.defRz; holo.tx = holo.defRx; holoKick(); e.preventDefault(); }
   });
   window.setTimeout(holoSync, 0);
   doc.addEventListener('cs:rendered', function () { window.setTimeout(holoSync, 0); });

@@ -1,6 +1,7 @@
 # Local clinic records, uploads, and SQLite sidecar files
 /data/
 /assets/source/
+/assets/content/
 /preview/
 *.db
 *.db-shm

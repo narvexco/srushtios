@@ -1,4 +1,6 @@
-/* Click Srushti clinic desk — Medicare-style CRM Dashboard. Uses only same-origin JSON APIs and escapes all data before rendering. */
+/* Srushti Clinic — mint clinic CRM (admin desk).
+   Uses only same-origin JSON APIs and escapes all data before rendering.
+   Static preview mode (no /api/admin backend) uses a local SAMPLE dataset. */
 (function () {
   'use strict';
 
@@ -9,70 +11,273 @@
     loginOffline: $('#loginOffline'), loginBtn: $('#loginBtn'), staff: $('#staffName'), waBadge: $('#waBadge'),
     scheduleWarn: $('#scheduleWarn'), modal: $('#admModal'), modalCard: $('.adm-modal-card'), modalTitle: $('#admModalTitle'),
     modalBody: $('#admModalBody'), toast: $('#admToast'), sr: $('#admSr'),
-    sidebar: $('#mcSidebar'), backdrop: $('#mcBackdrop'), outboxBadge: $('#tabOutboxCount'), bellDot: $('#mcBellDot')
+    sidebar: $('#mcSidebar'), backdrop: $('#mcBackdrop'), outboxBadge: $('#tabOutboxCount'), inboxBadge: $('#inboxBadge'),
+    bellDot: $('#mcBellDot')
   };
+
   var state = {
     staff: null, wa: null, tab: 'overview', toastTimer: 0, modalReturn: null, busy: false,
-    ovFilter: 'queue', ovDate: '', lastOverview: null, scrollToDiary: false, preview: false
+    preview: false, ovDate: '', ovDateTouched: false, lastOverview: null, scrollToDiary: false,
+    confirmFn: null, clockTimer: 0,
+    inbox: { conversations: [], selected: null, filter: 'all', search: '', msgs: {}, loadingId: null },
+    sch: { appts: [], settings: null, weekStart: null, view: 'week', selectedDate: null, showCancelled: false },
+    campaign: { items: [], tab: 'broadcasts', wa: null }
   };
-  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  /* Preview-mode dataset (used ONLY on static hosting when /api/admin/* is not deployed) */
-  function todayIso() {
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var TABS = ['overview', 'chats', 'patients', 'requests', 'outbox', 'audit', 'settings'];
+
+  /* ---------- Date helpers ---------- */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function localIso(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function todayIso() { return localIso(new Date()); }
+  function parseIso(s) { var p = String(s || '').split('-'); return new Date(Number(p[0]) || 1970, (Number(p[1]) || 1) - 1, Number(p[2]) || 1, 12, 0, 0); }
+  function addDaysIso(iso, n) { var d = parseIso(iso); d.setDate(d.getDate() + n); return localIso(d); }
+  function startOfWeekIso(iso) { var d = parseIso(iso); var dow = d.getDay(); d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow)); return localIso(d); }
+  function isoDayDiff(a, b) { return Math.round((parseIso(a) - parseIso(b)) / 86400000); }
+  function waLink(phone, text) {
+    var digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length === 10) digits = '91' + digits;
+    else if (digits.length === 12 && digits.indexOf('91') === 0) { /* ok */ }
+    else if (digits.length > 12) digits = digits.slice(-12);
+    if (digits.length < 10) return '';
+    return 'https://wa.me/' + digits + (text ? '?text=' + encodeURIComponent(text) : '');
   }
+
+  /* ---------- Preview-mode dataset (used ONLY on static hosting when /api/admin/* is not deployed) ---------- */
   var previewData = (function () {
     var td = todayIso();
+    var ws = startOfWeekIso(td);
+    var now = Date.now();
+    var patients = [];
+    var people = [
+      ['Aarav Deshmukh', '+91 98200 41001', 3], ['Priya Kulkarni', '+91 98200 41002', 4], ['Rohan Patil', '+91 98200 41003', 2],
+      ['Sneha Joshi', '+91 98200 41004', 5], ['Vikram Rao', '+91 98200 41005', 3], ['Ananya Nair', '+91 98200 41006', 1],
+      ['Kunal Shah', '+91 98200 41007', 1], ['Pooja Deshpande', '+91 98200 41008', 2], ['Meera Iyer', '+91 98200 41009', 1],
+      ['Arjun Mehta', '+91 98200 41010', 2], ['Kavya Reddy', '+91 98200 41011', 3], ['Nikhil Bhat', '+91 98200 41012', 2],
+      ['Shreya Kapoor', '+91 98200 41013', 1], ['Aditya Rane', '+91 98200 41014', 4], ['Isha Wagh', '+91 98200 41015', 2],
+      ['Sameer Naik', '+91 98200 41016', 1], ['Tanvi Pawar', '+91 98200 41017', 1], ['Devendra Singh', '+91 98200 41018', 3],
+      ['Ritu Agarwal', '+91 98200 41019', 2], ['Manav Chawla', '+91 98200 41020', 1], ['Neha Bhosale', '+91 98200 41021', 2],
+      ['Omkar Kale', '+91 98200 41022', 1]
+    ];
+    people.forEach(function (p, i) {
+      patients.push({
+        id: 101 + i, name: p[0], phone: p[1], visits: p[2],
+        created_at: new Date(now - (40 + i * 9) * 86400000).toISOString(),
+        updated_at: new Date(now - (i + 1) * 3600000).toISOString()
+      });
+    });
+
+    var nextId = 0;
+    var appointments = [];
+    function person(name) {
+      return patients.filter(function (x) { return x.name === name; })[0] || patients[0];
+    }
+    function add(name, concern, date, time, status, notes, extra) {
+      var p = person(name);
+      var id = ++nextId;
+      var a = {
+        id: id, ref: String(12450 + id), patient_id: p.id, name: p.name, phone: p.phone, concern: concern,
+        request_type: 'appointment', date: date, time: time, status: status, availability: '',
+        notes: notes || '', created_at: new Date(now - (id * 47 + 20) * 60000).toISOString(),
+        updated_at: new Date(now - id * 60000).toISOString()
+      };
+      if (extra) Object.keys(extra).forEach(function (k) { a[k] = extra[k]; });
+      appointments.push(a);
+      return a;
+    }
+
+    /* Today's evening OPD (sample) */
+    add('Aarav Deshmukh', 'hair', td, '18:00', 'visited', 'First consultation completed. Follicular mapping advised.');
+    add('Priya Kulkarni', 'prp', td, '18:30', 'visited', 'PRP session 2 completed. Aftercare shared on WhatsApp.');
+    add('Rohan Patil', 'hair', td, '19:00', 'follow_up', 'Three-month review of hair fall treatment.');
+    add('Sneha Joshi', 'hair', td, '19:30', 'in_consult', 'Hair fall assessment in progress.');
+    add('Vikram Rao', 'prp', td, '20:00', 'in_consult', 'Pre-PRP scalp evaluation.');
+    add('Ananya Nair', 'hair', td, '20:30', 'confirmed', 'Booked from website chat. Awaiting arrival.');
+    add('Kunal Shah', 'prp', td, '21:00', 'confirmed', 'First PRP consultation.');
+    add('Pooja Deshpande', 'other', td, '21:30', 'no_show', 'Did not arrive. Front desk to follow up.');
+    add('Meera Iyer', 'hair', td, '19:00', 'new', 'Requested a weekday evening slot through the website.', { request_type: 'availability', availability: 'Weekday evenings after 7 PM' });
+    add('Arjun Mehta', 'prp', td, '20:00', 'new', 'Asked about PRP sittings and recovery time.', { request_type: 'availability', availability: 'Any evening this week' });
+
+    /* Rest of the current week (Mon–Sat) */
+    var holidayDate = addDaysIso(ws, 5);
+    var holidays = [];
+    if (holidayDate > td) {
+      holidays.push({ date: holidayDate, reason: 'Weekly off — clinic closed' });
+    }
+    var futurePool = [
+      ['Kavya Reddy', 'hair'], ['Nikhil Bhat', 'prp'], ['Shreya Kapoor', 'hair'], ['Aditya Rane', 'other'],
+      ['Isha Wagh', 'prp'], ['Sameer Naik', 'hair'], ['Tanvi Pawar', 'hair'], ['Devendra Singh', 'prp'],
+      ['Ritu Agarwal', 'hair'], ['Manav Chawla', 'other'], ['Neha Bhosale', 'prp'], ['Omkar Kale', 'hair']
+    ];
+    var fi = 0;
+    function fp() { var x = futurePool[fi % futurePool.length]; fi++; return x; }
+    for (var di = 0; di < 6; di++) {
+      var iso = addDaysIso(ws, di);
+      if (iso === td) continue;
+      if (holidays.length && iso === holidayDate) continue;
+      if (iso < td) {
+        ['18:00', '18:30', '19:00', '19:30'].forEach(function (t, k) {
+          var x = fp();
+          add(x[0], x[1], iso, t, k === 3 ? 'follow_up' : 'visited', 'Completed evening OPD visit.');
+        });
+        if (di === 1) {
+          var c = fp();
+          add(c[0], c[1], iso, '20:00', 'cancelled', 'Patient requested cancellation.');
+        }
+      } else {
+        ['18:00', '19:00', '20:00'].forEach(function (t) {
+          var x = fp();
+          add(x[0], x[1], iso, t, 'confirmed', 'Confirmed evening OPD slot.');
+        });
+        var nx = fp();
+        add(nx[0], nx[1], iso, '19:30', 'new', 'Requested via the website.', {
+          request_type: di % 2 ? 'availability' : 'appointment',
+          availability: di % 2 ? 'Weekday evenings' : ''
+        });
+        if (di === 3) {
+          var cc = fp();
+          add(cc[0], cc[1], iso, '20:30', 'cancelled', 'Cancelled by patient.');
+        }
+      }
+    }
+
+    /* Sample WhatsApp outbox grouped into campaign kinds */
+    var outbox = [];
+    var oid = 0;
+    function notif(kind, name, status, body, minsAgo) {
+      oid++;
+      var p = name ? person(name) : null;
+      outbox.push({
+        id: oid, kind: kind, recipient: p ? p.phone : 'clinic',
+        appt_name: p ? p.name : '', appt_phone: p ? p.phone : '',
+        status: status, body: body, wa_link: p ? waLink(p.phone) : '',
+        created_at: new Date(now - minsAgo * 60000).toISOString()
+      });
+    }
+    notif('booking_received', 'Meera Iyer', 'queued', 'Hello Meera, we received your appointment request #12459 at Srushti Clinic. Your slot is not confirmed until the clinic replies here.', 8);
+    notif('appointment_confirmed', 'Ananya Nair', 'sent', 'Hello Ananya, your appointment at Srushti Clinic is CONFIRMED for today at 8:30 PM. Ref #12456. Reply RESCHEDULE or CANCEL if needed.', 180);
+    notif('reminder', 'Kunal Shah', 'queued', 'Reminder: your appointment at Srushti Clinic is today at 9:00 PM. Ref #12457. Please arrive 10 minutes early.', 25);
+    notif('reminder', 'Ananya Nair', 'queued', 'Reminder: your appointment at Srushti Clinic is today at 8:30 PM. Ref #12456. Please arrive 10 minutes early.', 26);
+    notif('reminder', 'Aarav Deshmukh', 'sent', 'Reminder: your appointment at Srushti Clinic is today at 6:00 PM. Ref #12451. Please arrive 10 minutes early.', 420);
+    notif('reminder', 'Priya Kulkarni', 'sent', 'Reminder: your appointment at Srushti Clinic is today at 6:30 PM. Ref #12452. Please arrive 10 minutes early.', 418);
+    notif('appointment_confirmed', 'Kunal Shah', 'queued', 'Hello Kunal, your appointment at Srushti Clinic is CONFIRMED for today at 9:00 PM. Ref #12457. Reply RESCHEDULE or CANCEL if needed.', 200);
+    notif('appointment_confirmed', 'Sneha Joshi', 'sent', 'Hello Sneha, your appointment at Srushti Clinic is CONFIRMED for today at 7:30 PM. Ref #12454. Reply RESCHEDULE or CANCEL if needed.', 260);
+    notif('next_sitting_reminder', 'Priya Kulkarni', 'queued', 'Hello Priya, it is time to plan your next PRP sitting. Reply BOOK to choose a slot.', 300);
+    notif('next_sitting_reminder', 'Vikram Rao', 'queued', 'Hello Vikram, it is time to plan your next PRP sitting. Reply BOOK to choose a slot.', 302);
+    notif('aftercare_general', 'Aarav Deshmukh', 'sent', 'Hello Aarav, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.', 40);
+    notif('aftercare_general', 'Priya Kulkarni', 'sent', 'Hello Priya, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.', 35);
+    notif('clinic_alert', '', 'sent', 'New appointment request #12459 from Meera Iyer. Concern: Hair concern. Preferred time: Weekday evenings after 7 PM.', 10);
+
+    /* Sample conversations (inbox) */
+    function mkConv(id, channel, name, phone, tags, assignee, unread, rows) {
+      var messages = rows.map(function (r) {
+        var m = { role: r[0], body: r[1], created_at: new Date(now - r[2] * 60000).toISOString() };
+        if (r[3]) m.unread = true;
+        return m;
+      });
+      var last = messages[messages.length - 1];
+      return {
+        id: id, state: JSON.stringify({ channel: channel, name: name, phone: phone }),
+        msg_count: messages.length, last_body: last.body, last_role: last.role,
+        updated_at: last.created_at, unread: unread || 0, tags: tags || [], assignee: assignee || '',
+        messages: messages
+      };
+    }
+    var conversations = [
+      mkConv('cs_demo_ananya', 'whatsapp', 'Ananya Nair', '+91 98200 41006', ['Booking'], 'SM', 2, [
+        ['user', 'Hi, I would like to book a hair consultation this week.', 190, false],
+        ['assistant', 'Welcome to Srushti Clinic! OPD hours are 6–10 PM, Monday to Saturday. Which evening suits you?', 186, false],
+        ['user', 'Thursday around 7 PM works.', 16, true],
+        ['user', 'I have had hair fall for about 4 months now.', 14, true]
+      ]),
+      mkConv('cs_demo_rohan', 'whatsapp', 'Rohan Patil', '+91 98200 41003', ['Results', 'Question'], 'SM', 1, [
+        ['assistant', 'Please bring your previous prescriptions and blood reports to your appointment.', 160, false],
+        ['user', 'Can I share my earlier blood test reports before the PRP consult?', 32, true]
+      ]),
+      mkConv('cs_demo_priya', 'whatsapp', 'Priya Kulkarni', '+91 98200 41002', ['Booking', 'Reschedule'], 'Desk', 0, [
+        ['user', 'Can we move tomorrow\'s session to 8 PM?', 1540, false],
+        ['assistant', 'Your PRP session is now at 8:00 PM. See you then!', 1510, false]
+      ]),
+      mkConv('cs_demo_kunal', 'whatsapp', 'Kunal Shah', '+91 98200 41007', ['Question'], 'SM', 1, [
+        ['user', 'How long should I avoid washing my hair after PRP?', 95, false],
+        ['assistant', 'Please follow the aftercare sheet we share at the clinic — usually we advise waiting about 24 hours before washing.', 88, false],
+        ['user', 'And is mild exercise okay the next day?', 46, true]
+      ]),
+      mkConv('cs_demo_meera', 'web', 'Meera Iyer', '+91 98200 41009', ['Booking'], 'SM', 0, [
+        ['user', 'Do you have any evening slots this week for a hair consultation?', 210, false],
+        ['assistant', 'Yes — evening OPD runs 6–10 PM. Share your preferred day and we will confirm a slot.', 204, false]
+      ]),
+      mkConv('cs_demo_arjun', 'whatsapp', 'Arjun Mehta', '+91 98200 41010', ['Template only', 'Results'], 'Desk', 0, [
+        ['assistant', 'Hi Arjun, your appointment request is noted. The clinic will confirm your evening slot shortly.', 380, false]
+      ]),
+      mkConv('cs_demo_sneha', 'whatsapp', 'Sneha Joshi', '+91 98200 41004', ['Question'], 'SM', 0, [
+        ['user', 'Do you have parking at the clinic? First time coming to the new building.', 1350, false],
+        ['assistant', 'Yes — free patient parking is available behind the clinic, right next to the pharmacy.', 1310, false]
+      ]),
+      mkConv('cs_demo_vikram', 'whatsapp', 'Vikram Rao', '+91 98200 41005', ['Template only', 'Booking'], 'Desk', 0, [
+        ['assistant', 'Your PRP sitting is booked for 8:00 PM today. Please arrive 10 minutes early.', 290, false]
+      ])
+    ];
+
     return {
-      nextId: 20,
-      appointments: [
-        { id: 1, ref: '12456', patient_id: 101, name: 'Sophia Deshmukh', phone: '+91 98234 56789', concern: 'hair', request_type: 'appointment', date: td, time: '18:30', status: 'new', availability: 'Weekday evenings after 6 PM', notes: 'Hair thinning consultation', created_at: new Date().toISOString() },
-        { id: 2, ref: '15489', patient_id: 102, name: 'Rohan Kulkarni', phone: '+91 97654 32109', concern: 'prp', request_type: 'appointment', date: td, time: '19:00', status: 'new', availability: 'Flexible this week', notes: 'PRP sitting enquiry', created_at: new Date().toISOString() },
-        { id: 3, ref: '78596', patient_id: 103, name: 'Emily Nair', phone: '+91 91234 56780', concern: 'other', request_type: 'availability', date: td, time: '19:30', status: 'new', availability: 'Available Thu–Sat 6–9 PM', notes: 'Follow-up hair density check', created_at: new Date().toISOString() },
-        { id: 4, ref: '10214', patient_id: 104, name: 'Ananya Joshi', phone: '+91 98111 22334', concern: 'prp', request_type: 'appointment', date: td, time: '18:00', status: 'confirmed', availability: 'Confirmed evening slot', notes: 'Session 2 PRP restoration', created_at: new Date(Date.now() - 86400000).toISOString() },
-        { id: 5, ref: '10219', patient_id: 105, name: 'Vikram Patil', phone: '+91 98900 44556', concern: 'hair', request_type: 'appointment', date: td, time: '20:00', status: 'visited', availability: 'Completed consultation', notes: 'Scalp analysis completed', created_at: new Date(Date.now() - 172800000).toISOString() },
-        { id: 6, ref: '10225', patient_id: 106, name: 'Neha Verma', phone: '+91 99220 77889', concern: 'other', request_type: 'appointment', date: td, time: '20:30', status: 'follow_up', availability: 'Evening slot preferred', notes: 'Post-care review scheduled', created_at: new Date(Date.now() - 259200000).toISOString() }
-      ],
-      patients: [
-        { id: 101, name: 'Sophia Deshmukh', phone: '+91 98234 56789', visits: 3, created_at: new Date(Date.now() - 2592000000).toISOString(), updated_at: new Date().toISOString() },
-        { id: 102, name: 'Rohan Kulkarni', phone: '+91 97654 32109', visits: 1, created_at: new Date(Date.now() - 1296000000).toISOString(), updated_at: new Date().toISOString() },
-        { id: 103, name: 'Emily Nair', phone: '+91 91234 56780', visits: 2, created_at: new Date(Date.now() - 1728000000).toISOString(), updated_at: new Date().toISOString() },
-        { id: 104, name: 'Ananya Joshi', phone: '+91 98111 22334', visits: 4, created_at: new Date(Date.now() - 5184000000).toISOString(), updated_at: new Date().toISOString() },
-        { id: 105, name: 'Vikram Patil', phone: '+91 98900 44556', visits: 5, created_at: new Date(Date.now() - 6048000000).toISOString(), updated_at: new Date().toISOString() },
-        { id: 106, name: 'Neha Verma', phone: '+91 99220 77889', visits: 2, created_at: new Date(Date.now() - 864000000).toISOString(), updated_at: new Date().toISOString() }
-      ],
-      outbox: [
-        { id: 1, kind: 'booking_received', recipient: '+91 98234 56789', appt_name: 'Sophia Deshmukh', appt_phone: '+91 98234 56789', status: 'queued', body: 'Hello Sophia, we received your appointment request (#12456) at Srushti Clinic.', wa_link: 'https://wa.me/919823456789', created_at: new Date().toISOString() },
-        { id: 2, kind: 'reminder', recipient: '+91 98111 22334', appt_name: 'Ananya Joshi', appt_phone: '+91 98111 22334', status: 'queued', body: 'Reminder: Your PRP session with Dr. Sejal More is confirmed for 6:00 PM today.', wa_link: 'https://wa.me/919811122334', created_at: new Date().toISOString() },
-        { id: 3, kind: 'clinic_alert', recipient: 'clinic', status: 'sent', body: 'New appointment request #15489 received from Rohan Kulkarni.', created_at: new Date(Date.now() - 3600000).toISOString() }
-      ],
-      conversations: [
-        { id: 'cs_sess_01', state: JSON.stringify({ channel: 'whatsapp', name: 'Sophia Deshmukh', phone: '+91 98234 56789' }), msg_count: 6, last_body: 'I am available weekday evenings after 6 PM.', updated_at: new Date().toISOString(), messages: [
-          { role: 'user', body: 'Hi, I would like to book a hair consultation.', created_at: new Date(Date.now() - 300000).toISOString() },
-          { role: 'assistant', body: 'Welcome to Srushti Clinic! OPD hours are 6:00 PM to 10:00 PM. When are you generally available?', created_at: new Date(Date.now() - 280000).toISOString() },
-          { role: 'user', body: 'I am available weekday evenings after 6 PM.', created_at: new Date(Date.now() - 240000).toISOString() }
-        ] },
-        { id: 'cs_sess_02', state: JSON.stringify({ channel: 'web', name: 'Rohan Kulkarni' }), msg_count: 4, last_body: 'Can I know how PRP consultation works?', updated_at: new Date(Date.now() - 7200000).toISOString(), messages: [
-          { role: 'user', body: 'Can I know how PRP consultation works?', created_at: new Date(Date.now() - 7200000).toISOString() },
-          { role: 'assistant', body: 'Dr. Sejal More evaluates your scalp and discusses a tailored plan during your visit. Would you like to request an evening slot?', created_at: new Date(Date.now() - 7180000).toISOString() }
-        ] }
-      ],
+      nextId: nextId, appointments: appointments, patients: patients, outbox: outbox,
+      conversations: conversations, holidays: holidays, nextOutboxId: oid,
       audit: [
-        { created_at: new Date().toISOString(), actor: 'Dr. Sejal More', action: 'confirm', entity: 'appointment', entity_id: '#10214', detail: 'Confirmed 6:00 PM PRP slot' },
-        { created_at: new Date(Date.now() - 3600000).toISOString(), actor: 'Staff Desk', action: 'mark_sent', entity: 'outbox', entity_id: '#3', detail: 'WhatsApp clinic alert sent' },
-        { created_at: new Date(Date.now() - 86400000).toISOString(), actor: 'Dr. Sejal More', action: 'update_profile', entity: 'profile', entity_id: 'doctor', detail: 'Updated doctor profile details' }
+        { created_at: new Date(now - 6 * 60000).toISOString(), actor: 'Dr. Sejal More', action: 'appointment.status', entity: 'appointment', entity_id: '#12454', detail: 'confirmed -> in_consult' },
+        { created_at: new Date(now - 24 * 60000).toISOString(), actor: 'Dr. Sejal More', action: 'appointment.status', entity: 'appointment', entity_id: '#12451', detail: 'in_consult -> visited' },
+        { created_at: new Date(now - 175 * 60000).toISOString(), actor: 'Clinic desk', action: 'appointment.status', entity: 'appointment', entity_id: '#12456', detail: 'new -> confirmed' },
+        { created_at: new Date(now - 3600000).toISOString(), actor: 'Clinic desk', action: 'outbox.sent', entity: 'outbox', entity_id: '#5', detail: 'Reminder marked as sent' },
+        { created_at: new Date(now - 86400000).toISOString(), actor: 'Dr. Sejal More', action: 'update_profile', entity: 'profile', entity_id: 'doctor', detail: 'Updated doctor profile details' }
       ],
-      holidays: [{ date: '2026-12-25', reason: 'Clinic Holiday' }],
-      settings: { opd_start: '18:00', opd_end: '22:00', slot_minutes: '30', working_days: '1,2,3,4,5,6', max_days_ahead: '30', lead_minutes: '30', notify_doctor: '1', schedule_configured: '1', n8n_enabled: '0', n8n_webhook_url: '' },
-      profile: { name: 'Dr. Sejal More', degree: 'BAMS', specialization: 'Hair Restoration & Trichology', experience: '8+ years', qualifications: 'BAMS\nClinical Trichology', focusAreas: 'Hair loss evaluation, PRP consultation, Scalp wellness', bio: 'Founder of Srushti Clinic specializing in personalized hair restoration care.', approach: 'Evidence-informed, compassionate, patient-first consultation.', photo: 'public/images/dr-sejal-profile.webp' }
+      settings: {
+        opd_start: '18:00', opd_end: '22:00', slot_minutes: '30', working_days: '1,2,3,4,5,6',
+        max_days_ahead: '30', lead_minutes: '30', notify_doctor: '1', schedule_configured: '1',
+        n8n_enabled: '0', n8n_webhook_url: '', doctor_whatsapp: '+91 84214 41704', doctor_template_approved: '0'
+      },
+      profile: {
+        name: 'Dr. Sejal More', degree: 'BAMS', specialization: 'Hair Restoration & Trichology', experience: '8+ years',
+        qualifications: 'BAMS\nClinical Trichology', focusAreas: 'Hair loss evaluation, PRP consultation, Scalp wellness',
+        bio: 'Founder of Srushti Clinic specializing in personalized hair restoration care.',
+        approach: 'Evidence-informed, compassionate, patient-first consultation.',
+        photo: 'public/images/dr-sejal-profile.webp'
+      }
     };
   })();
 
-  function buildPreviewSchedule(date) {
+  function previewStats(dt, sched) {
+    var all = previewData.appointments;
+    var tod = all.filter(function (a) { return a.date === dt; });
+    function count(list, st) { return list.filter(function (a) { return a.status === st; }).length; }
+    var ago = addDaysIso(dt, -30);
+    var past30 = all.filter(function (a) { return a.date >= ago && a.date <= dt; });
+    var total30 = past30.filter(function (a) { return a.status !== 'cancelled'; }).length;
+    var noShow30 = past30.filter(function (a) { return a.status === 'no_show'; }).length;
+    var newAll = count(all, 'new');
+    var upcoming = all.filter(function (a) { return a.date >= dt && (a.status === 'new' || a.status === 'confirmed' || a.status === 'in_consult'); }).length;
+    var queued = previewData.outbox.filter(function (n) { return n.status === 'queued'; }).length;
+    var sent = previewData.outbox.filter(function (n) { return n.status && n.status !== 'queued'; }).length;
+    var free = sched.slots.filter(function (s) { return s.state === 'free'; }).length;
+    return {
+      today: dt, todayTotal: tod.length, todayNew: count(tod, 'new'), todayConfirmed: count(tod, 'confirmed'),
+      todayInConsult: count(tod, 'in_consult'), todayVisited: count(tod, 'visited') + count(tod, 'follow_up'),
+      todayWaiting: count(tod, 'confirmed'), todayNoShow: count(tod, 'no_show') + count(tod, 'cancelled'),
+      todayFree: free, todayCapacity: sched.slots.length,
+      newAll: newAll, upcoming: upcoming, patients: 420 + previewData.patients.length,
+      outboxQueued: queued, chatToday: previewData.conversations.length, delivered: sent,
+      noShow30: noShow30, total30: total30
+    };
+  }
+
+  function previewSchedule(date) {
     var times = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
+    var dayAppts = previewData.appointments.filter(function (a) {
+      return a.date === date && a.request_type === 'appointment' && a.status !== 'new';
+    });
     var slots = times.map(function (t) {
-      var appt = previewData.appointments.find(function (a) { return a.date === date && a.time === t && a.status !== 'cancelled'; });
+      var appt = dayAppts.filter(function (a) { return a.time === t; })[0] || null;
       return { time: t, label: fmtTime(t), state: appt ? 'booked' : 'free', reason: appt ? '' : 'Open slot', appointment: appt || null };
     });
     return { label: fmtDate(date) + ' · OPD', closed: false, slots: slots };
@@ -81,74 +286,95 @@
   function handlePreviewApi(method, url, body) {
     var u = new URL(url, location.origin);
     var p = u.pathname;
+    var m;
     if (p === '/api/admin/me') return { ok: true, staff: { username: 'dr.sejal', name: 'Dr. Sejal More', role: 'owner' }, wa: { cloudConfigured: false } };
     if (p === '/api/admin/overview') {
       var dt = u.searchParams.get('date') || todayIso();
-      var sched = buildPreviewSchedule(dt);
-      var newAll = previewData.appointments.filter(function (a) { return a.status === 'new'; }).length;
-      var confToday = previewData.appointments.filter(function (a) { return a.status === 'confirmed'; }).length;
-      var visToday = previewData.appointments.filter(function (a) { return a.status === 'visited'; }).length;
-      var queued = previewData.outbox.filter(function (n) { return n.status === 'queued'; }).length;
-      var freeCount = sched.slots.filter(function (s) { return s.state === 'free'; }).length;
+      var sched = previewSchedule(dt);
+      var today = previewData.appointments.filter(function (a) { return a.date === dt; }).sort(byTimeAsc);
+      var recent = previewData.appointments.slice().sort(function (a, b) {
+        return (b.date + b.time).localeCompare(a.date + a.time) || b.id - a.id;
+      }).slice(0, 12);
       return {
-        ok: true, date: dt, schedule: sched, settings: previewData.settings,
-        stats: {
-          today: dt, todayTotal: previewData.appointments.length, todayNew: newAll, todayConfirmed: confToday,
-          todayVisited: visToday, todayFree: freeCount, todayCapacity: sched.slots.length,
-          newAll: newAll, upcoming: newAll + confToday, patients: 430 + previewData.patients.length - 6,
-          outboxQueued: queued, chatToday: previewData.conversations.length, delivered: 24
-        },
-        recent: previewData.appointments.slice().sort(function (a, b) { return b.id - a.id; }),
-        outbox: previewData.outbox.filter(function (n) { return n.status === 'queued'; })
+        ok: true, date: dt, schedule: sched, today: today,
+        stats: previewStats(dt, sched), settings: previewData.settings,
+        recent: recent,
+        outbox: previewData.outbox.filter(function (n) { return n.status === 'queued'; }).slice().sort(byNewest).slice(0, 12),
+        conversations: previewData.conversations.slice(0, 8), whatsapp: { cloudConfigured: false }
       };
     }
-    if (p === '/api/admin/schedule') return { ok: true, schedule: buildPreviewSchedule(u.searchParams.get('date') || todayIso()) };
+    if (p === '/api/admin/schedule') return { ok: true, schedule: previewSchedule(u.searchParams.get('date') || todayIso()) };
     if (p === '/api/admin/appointments' && method === 'GET') {
       var st = u.searchParams.get('status') || '';
       var q = (u.searchParams.get('q') || '').toLowerCase();
+      var dFilter = u.searchParams.get('date') || '';
       var rows = previewData.appointments.filter(function (a) {
         if (st && a.status !== st) return false;
-        if (q && (a.name + ' ' + a.phone + ' ' + a.ref).toLowerCase().indexOf(q) < 0) return false;
+        if (dFilter && a.date !== dFilter) return false;
+        if (q && (a.name + ' ' + a.phone + ' ' + a.ref + ' ' + (a.notes || '')).toLowerCase().indexOf(q) < 0) return false;
         return true;
+      }).sort(function (a, b) {
+        return (b.date + b.time).localeCompare(a.date + a.time) || b.id - a.id;
       });
       return { ok: true, appointments: rows };
     }
     if (p === '/api/admin/appointments' && method === 'POST') {
       var id = ++previewData.nextId;
-      var created = { id: id, ref: String(12500 + id), patient_id: 100 + id, name: body.name, phone: body.phone, concern: body.concern || 'hair', request_type: 'appointment', date: body.date || todayIso(), time: body.time || '19:00', status: body.confirm ? 'confirmed' : 'new', notes: body.notes || '', created_at: new Date().toISOString() };
-      previewData.appointments.unshift(created);
-      return { ok: true, appointment: created };
+      var pt = previewData.patients.filter(function (x) { return x.phone === body.phone; })[0];
+      if (!pt) {
+        pt = { id: 101 + previewData.patients.length, name: body.name, phone: body.phone, visits: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        previewData.patients.unshift(pt);
+      }
+      var created = {
+        id: id, ref: String(12500 + id), patient_id: pt.id, name: body.name, phone: body.phone,
+        concern: body.concern || 'hair', request_type: 'appointment', date: body.date || todayIso(), time: body.time || '19:00',
+        status: body.confirm ? 'confirmed' : 'new', availability: '', notes: body.notes || '',
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString()
+      };
+      previewData.appointments.push(created);
+      return { ok: true, appointment: created, notifications: [] };
     }
-    var m;
     if ((m = /^\/api\/admin\/appointments\/(\d+)$/.exec(p))) {
-      var a = previewData.appointments.find(function (x) { return String(x.id) === m[1]; });
+      var a = previewData.appointments.filter(function (x) { return String(x.id) === m[1]; })[0];
       if (!a) return Promise.reject(new Error('Appointment not found.'));
       if (method === 'PATCH') {
-        Object.assign(a, body);
-        return { ok: true, appointment: a };
+        if (body.status === 'confirmed' && a.request_type === 'availability') a.request_type = 'appointment';
+        ['date', 'time', 'status', 'notes'].forEach(function (k) { if (body[k] != null) a[k] = body[k]; });
+        a.updated_at = new Date().toISOString();
+        return { ok: true, appointment: a, notifications: [] };
       }
-      return { ok: true, appointment: a, notifications: previewData.outbox.slice(0, 2) };
+      return { ok: true, appointment: a, notifications: previewData.outbox.slice(0, 2), sittings: [] };
     }
     if (p === '/api/admin/patients') {
       var pq = (u.searchParams.get('q') || '').toLowerCase();
       return { ok: true, patients: previewData.patients.filter(function (x) { return !pq || (x.name + ' ' + x.phone).toLowerCase().indexOf(pq) >= 0; }) };
     }
     if ((m = /^\/api\/admin\/patients\/(\d+)$/.exec(p))) {
-      var pt = previewData.patients.find(function (x) { return String(x.id) === m[1]; }) || previewData.patients[0];
-      return { ok: true, patient: pt, appointments: previewData.appointments.filter(function (a) { return a.patient_id === pt.id; }), sittings: [] };
+      var pt2 = previewData.patients.filter(function (x) { return String(x.id) === m[1]; })[0] || previewData.patients[0];
+      return {
+        ok: true, patient: pt2,
+        appointments: previewData.appointments.filter(function (x) { return x.patient_id === pt2.id; }),
+        sittings: pt2.visits > 2 ? [{ sitting_date: addDaysIso(todayIso(), -45), notes: 'Session completed. Aftercare shared.' }] : []
+      };
     }
-    if (p === '/api/admin/outbox') {
+    if (p === '/api/admin/outbox' && method === 'GET') {
       var obSt = u.searchParams.get('status') || '';
-      return { ok: true, wa: { cloudConfigured: false }, items: previewData.outbox.filter(function (n) { return !obSt || n.status === obSt; }) };
+      return {
+        ok: true, wa: { cloudConfigured: false },
+        items: previewData.outbox.filter(function (n) { return !obSt || n.status === obSt; }).slice().sort(byNewest)
+      };
     }
     if ((m = /^\/api\/admin\/outbox\/(\d+)\/(sent|send)$/.exec(p))) {
-      var item = previewData.outbox.find(function (n) { return String(n.id) === m[1]; });
-      if (item) item.status = 'sent';
+      var item = previewData.outbox.filter(function (n) { return String(n.id) === m[1]; })[0];
+      if (!item) return Promise.reject(new Error('Notification not found.'));
+      item.status = m[2] === 'send' ? 'sent' : 'sent';
       return { ok: true };
     }
-    if (p === '/api/admin/conversations') return { ok: true, conversations: previewData.conversations };
+    if (p === '/api/admin/conversations') {
+      return { ok: true, conversations: previewData.conversations.slice().sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); }) };
+    }
     if ((m = /^\/api\/admin\/conversations\/([^/]+)$/.exec(p))) {
-      var conv = previewData.conversations.find(function (c) { return c.id === m[1]; }) || previewData.conversations[0];
+      var conv = previewData.conversations.filter(function (c) { return c.id === m[1]; })[0] || previewData.conversations[0];
       return { ok: true, sessionId: conv.id, messages: conv.messages || [] };
     }
     if (p === '/api/admin/audit') return { ok: true, entries: previewData.audit };
@@ -158,21 +384,59 @@
     if (p === '/api/admin/holidays' && method === 'GET') return { ok: true, holidays: previewData.holidays };
     if (p === '/api/admin/holidays' && method === 'POST') { previewData.holidays.push(body); return { ok: true, holidays: previewData.holidays }; }
     if ((m = /^\/api\/admin\/holidays\/(.+)$/.exec(p)) && method === 'DELETE') {
-      previewData.holidays = previewData.holidays.filter(function (h) { return h.date !== decodeURIComponent(m[1]); });
+      var hd = decodeURIComponent(m[1]);
+      previewData.holidays = previewData.holidays.filter(function (h) { return h.date !== hd; });
       return { ok: true, holidays: previewData.holidays };
     }
     return { ok: true };
   }
 
-  /* Icons */
-  var ICONS = {
-    doctors: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>',
-    appt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
-    rooms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5"/><path d="M2 17v3"/><path d="M22 17v3"/><path d="M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/></svg>',
-    visitors: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
-    door: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15"/><path d="M2 20h20"/><path d="M12 11h.01"/></svg>'
+  function byTimeAsc(a, b) { return String(a.time || '').localeCompare(String(b.time || '')) || a.id - b.id; }
+  function byNewest(a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0) || (b.id || 0) - (a.id || 0); }
+
+  /* ---------- Icons ---------- */
+  var ICON_PATHS = {
+    calendar: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    activity: '<path d="M2 12h4l2.5-6 4 12 2.5-6H22"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    megaphone: '<path d="M3 11v2a2 2 0 0 0 2 2h2l4 4V5L7 9H5a2 2 0 0 0-2 2z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.3 9c.26.62.86 1.03 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15z"/>',
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    arrowUpRight: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    checks: '<polyline points="1.5 12.5 5.5 16.5 13.5 7.5"/><polyline points="10 12.5 14 16.5 22 7.5"/>',
+    door: '<path d="M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15"/><path d="M2 20h20"/><path d="M12 11h.01"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+    paperclip: '<path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+    spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+    more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+    chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
+    chevronRight: '<polyline points="9 18 15 12 9 6"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    wa: '<path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.3A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M8.8 8.6c.2 2.7 2.2 4.8 4.9 5.2l1.1-1.2-1.6-1-.8.6c-.8-.4-1.4-1-1.8-1.8l.6-.8-1-1.6-1.4.6z" fill="currentColor" stroke="none"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/><path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>'
   };
+  function icon(name, cls) {
+    var p = ICON_PATHS[name] || '';
+    return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+  }
+  var CURSOR_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3l14 8.5-6.2 1.4L9.6 19 5 3z" fill="#fff" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -180,6 +444,7 @@
     });
   }
   function val(form, name) { var f = form && new FormData(form); return f ? String(f.get(name) || '').trim() : ''; }
+
   function jsonRequest(method, url, body) {
     if (state.preview) return Promise.resolve().then(function () { return handlePreviewApi(method, url, body || {}); });
     var headers = { Accept: 'application/json' };
@@ -210,27 +475,32 @@
   function del(url) { return jsonRequest('DELETE', url); }
 
   function showToast(message, bad) {
+    if (!el.toast) return;
     el.toast.textContent = message;
     el.toast.classList.toggle('is-error', !!bad);
     el.toast.classList.add('is-visible');
-    el.sr.textContent = message;
+    if (el.sr) el.sr.textContent = message;
     window.clearTimeout(state.toastTimer);
-    state.toastTimer = window.setTimeout(function () { el.toast.classList.remove('is-visible'); }, 3600);
+    state.toastTimer = window.setTimeout(function () { el.toast.classList.remove('is-visible'); }, 3800);
   }
   function showLogin(message) {
     state.staff = null;
-    el.shell.hidden = true;
-    el.login.hidden = false;
+    if (el.shell) el.shell.hidden = true;
+    if (el.login) el.login.hidden = false;
     if (message) { el.loginErr.textContent = message; el.loginErr.hidden = false; }
     var u = $('#loginUser'); if (u) u.focus();
   }
-  function updateBadges(queued) {
-    var count = Number(queued || 0);
-    if (el.outboxBadge) {
-      el.outboxBadge.textContent = count;
-      el.outboxBadge.hidden = count <= 0;
+  function updateBadges(queued, unread) {
+    if (queued != null) {
+      var count = Number(queued || 0);
+      if (el.outboxBadge) { el.outboxBadge.textContent = count; el.outboxBadge.hidden = count <= 0; }
+      if (el.bellDot) el.bellDot.hidden = count <= 0;
     }
-    if (el.bellDot) el.bellDot.hidden = count <= 0;
+    if (unread != null && el.inboxBadge) {
+      var u = Number(unread || 0);
+      el.inboxBadge.textContent = u;
+      el.inboxBadge.hidden = u <= 0;
+    }
   }
   function showShell(staff, wa) {
     state.staff = staff; state.wa = wa || {};
@@ -243,22 +513,28 @@
       el.waBadge.title = cloud ? 'Approved templates may send through WhatsApp Cloud API' : 'Staff send WhatsApp drafts from the outbox';
     }
     var first = (location.hash || '#overview').slice(1);
-    selectTab(['overview', 'requests', 'patients', 'outbox', 'chats', 'settings', 'audit'].indexOf(first) >= 0 ? first : 'overview', false);
+    selectTab(TABS.indexOf(first) >= 0 ? first : 'overview', false);
+    startClock();
   }
   function closeMobileSidebar() {
-    el.shell.classList.remove('is-mobile-open');
+    if (el.shell) el.shell.classList.remove('is-mobile-open');
     if (el.backdrop) el.backdrop.hidden = true;
   }
   function selectTab(name, updateHash) {
+    if (TABS.indexOf(name) < 0) name = 'overview';
+    var changed = state.tab !== name;
     state.tab = name;
     closeMobileSidebar();
     $$('[data-view]').forEach(function (x) { x.hidden = x.getAttribute('data-view') !== name; });
-    $$('[data-tab]').forEach(function (x) {
-      var active = x.getAttribute('data-tab') === name;
+    $$('[data-tab], [data-tab-link]').forEach(function (x) {
+      var active = (x.getAttribute('data-tab') || x.getAttribute('data-tab-link')) === name;
       x.classList.toggle('is-active', active);
       if (active) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
     });
-    if (updateHash !== false && location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+    if (updateHash !== false && location.hash !== '#' + name) {
+      try { history.replaceState(null, '', '#' + name); } catch (_) { location.hash = name; }
+    }
+    if (changed) window.scrollTo(0, 0);
     loadTab(name);
   }
   function loadTab(name) {
@@ -273,9 +549,20 @@
   function busy(target, message) { if (target) target.innerHTML = '<div class="adm-empty"><span class="adm-spinner" aria-hidden="true"></span>' + esc(message || 'Loading…') + '</div>'; }
   function errorBox(target, message) { if (target) target.innerHTML = '<div class="adm-empty is-error">' + esc(message || 'Could not load this section.') + '</div>'; }
 
+  /* ---------- Formatting ---------- */
   function fmtDate(date) {
     if (!date) return '—';
     try { return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z')); }
+    catch (_) { return date; }
+  }
+  function fmtDateLong(date) {
+    if (!date) return '—';
+    try { return new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z')); }
+    catch (_) { return date; }
+  }
+  function fmtDateShort(date) {
+    if (!date) return '—';
+    try { return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z')); }
     catch (_) { return date; }
   }
   function fmtTime(time) {
@@ -290,25 +577,81 @@
     try { return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(stamp)); }
     catch (_) { return stamp; }
   }
+  function fmtClock(stamp) {
+    if (!stamp) return '';
+    try { return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date(stamp)); }
+    catch (_) { return ''; }
+  }
   function fmtShortDate(stamp) {
     if (!stamp) return '—';
     try { return new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(stamp)); }
     catch (_) { return String(stamp).slice(0, 10); }
   }
+  function stampIsoLocal(stamp) {
+    var d = new Date(stamp);
+    return isNaN(d.getTime()) ? todayIso() : localIso(d);
+  }
+  function dayLabelFor(stamp) {
+    var iso = stampIsoLocal(stamp);
+    var td = todayIso();
+    if (iso === td) return 'Today';
+    if (iso === addDaysIso(td, -1)) return 'Yesterday';
+    try { return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')); }
+    catch (_) { return iso; }
+  }
+  function fmtConvTime(stamp) {
+    if (!stamp) return '';
+    var iso = stampIsoLocal(stamp);
+    var td = todayIso();
+    if (iso === td) return fmtClock(stamp);
+    if (iso === addDaysIso(td, -1)) return 'Yesterday';
+    try { return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')); }
+    catch (_) { return iso; }
+  }
   function initials(name) {
     var parts = String(name || 'P').trim().split(/\s+/);
     return ((parts[0] ? parts[0][0] : '') + (parts[1] ? parts[1][0] : (parts[0] && parts[0][1] ? parts[0][1] : ''))).toUpperCase() || 'P';
   }
+  function avatarClass(key) {
+    var n = 0, s = String(key || '');
+    for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 9973;
+    return 'is-' + (n % 7);
+  }
   function statusText(s) {
     return ({
-      new: 'In Queue', confirmed: 'Confirmed', visited: 'Visited',
-      follow_up: 'Follow-up', closed: 'Closed', cancelled: 'Cancelled', no_show: 'No show'
-    })[s] || s || 'In Queue';
+      new: 'New request', confirmed: 'Confirmed', in_consult: 'In consult', visited: 'Visited',
+      follow_up: 'Follow-up', closed: 'Closed', cancelled: 'Cancelled', no_show: 'No show',
+      queued: 'Queued', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed'
+    })[s] || s || 'New request';
+  }
+  function shortStatus(s) {
+    return ({ new: 'New', confirmed: 'Confirmed', in_consult: 'In consult', visited: 'Seen', follow_up: 'Follow-up', cancelled: 'Cancelled', no_show: 'No show', closed: 'Closed' })[s] || statusText(s);
   }
   function concernLabel(c) {
-    return ({ hair: 'Hair Concern', prp: 'PRP Enquiry', other: 'Consultation' })[c] || (c ? String(c) : 'Consultation');
+    return ({ hair: 'Hair concern', prp: 'PRP enquiry', other: 'General consultation' })[c] || (c ? String(c) : 'Consultation');
   }
   function statusChip(s) { return '<span class="adm-status st-' + esc(s || 'new') + '">' + esc(statusText(s)) + '</span>'; }
+  function kindTitle(kind) {
+    return ({
+      reminder: 'Appointment reminders', booking_received: 'Booking request received',
+      appointment_confirmed: 'Appointment confirmed', clinic_alert: 'Clinic alerts',
+      next_sitting_reminder: 'Next sitting reminders', aftercare_general: 'Aftercare advice',
+      appointment_rescheduled: 'Appointment rescheduled', appointment_cancelled: 'Appointment cancelled',
+      feedback_request: 'Feedback requests', doctor_new_booking: 'Doctor new booking alerts',
+      appointment_reminder_24h: '24-hour reminders', appointment_reminder_2h: '2-hour reminders'
+    })[kind] || String(kind || 'Message').replace(/[_-]+/g, ' ').replace(/\b\w/g, function (m) { return m.toUpperCase(); });
+  }
+  function greetingText() {
+    var h = new Date().getHours();
+    return h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
+  }
+  function greetName(staff) {
+    var name = String((staff && (staff.name || staff.username)) || 'there').replace(/\s*\(Preview\)/i, '').trim();
+    var m = /^(Dr\.?|Prof\.?|Mr\.?|Ms\.?)\s+(\S+)/i.exec(name);
+    if (m) return m[1].replace(/\.?$/, '.') + ' ' + m[2];
+    return name.split(/\s+/)[0] || name;
+  }
+  function firstName(name) { return String(name || 'there').trim().split(/\s+/)[0] || 'there'; }
   function clipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
     var node = document.createElement('textarea'); node.value = text; node.style.position = 'fixed'; node.style.opacity = '0';
@@ -319,9 +662,12 @@
     if (!url || !/^https:\/\/wa\.me\//i.test(url)) return '';
     return '<a class="btn btn-sm ' + (cls || 'btn-ghost') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + ' ↗</a>';
   }
+
+  /* ---------- Modal ---------- */
   function closeModal() {
-    if (el.modal.hidden) return;
-    el.modal.hidden = true; el.modalBody.innerHTML = '';
+    if (!el.modal || el.modal.hidden) return;
+    el.modal.hidden = true; el.modalBody.innerHTML = ''; state.confirmFn = null;
+    if (el.modalCard) el.modalCard.classList.remove('is-confirm');
     if (state.modalReturn && document.contains(state.modalReturn)) state.modalReturn.focus();
     state.modalReturn = null;
   }
@@ -329,277 +675,869 @@
     state.modalReturn = opener || document.activeElement;
     el.modalTitle.textContent = title;
     el.modalBody.innerHTML = html;
+    if (el.modalCard) el.modalCard.classList.remove('is-confirm');
     el.modal.hidden = false;
     el.modalCard.focus();
   }
-
-  /* Medicare-style Patient Appointment Card */
-  function patientCard(a, index) {
-    var flexible = a.request_type === 'availability';
-    var regDate = fmtShortDate(a.created_at || a.date);
-    var schedTime = flexible ? 'Flexible' : (fmtDate(a.date).replace(/,?\s*\d{4}$/, '') + ', ' + (a.time || ''));
-    var avClass = 'is-' + (Math.abs(Number(a.id || index || 0)) % 4);
-    var refLabel = a.ref ? (String(a.ref).charAt(0) === '#' ? a.ref : '#' + a.ref) : ('#' + (a.id || '0000'));
-    return '<article class="mc-pt-card">' +
-      '<div class="mc-pt-head">' +
-        '<span class="mc-doc-ic" aria-hidden="true">' + ICONS.doc + '</span>' +
-        '<span class="mc-pt-ref">' + esc(refLabel) + '</span>' +
-        '<span class="mc-badge st-' + esc(a.status || 'new') + '">' + esc(statusText(a.status)) + '</span>' +
-      '</div>' +
-      '<div class="mc-pt-grid">' +
-        '<div class="mc-pt-person">' +
-          '<span class="mc-av ' + avClass + '" aria-hidden="true">' + esc(initials(a.name)) + '</span>' +
-          '<div class="mc-pt-field"><small>Patient Name</small><strong>' + esc(a.name || 'Patient') + '</strong></div>' +
-        '</div>' +
-        '<div class="mc-pt-field"><small>Register Date</small><strong>' + esc(regDate) + '</strong></div>' +
-        '<div class="mc-pt-field"><small>Number</small><strong>' + esc(a.phone || '—') + '</strong></div>' +
-        '<div class="mc-pt-field"><small>Concern</small><strong>' + esc(concernLabel(a.concern)) + '</strong></div>' +
-        '<div class="mc-pt-person">' +
-          '<img class="mc-av" src="public/images/dr-sejal-profile.webp" alt="Dr. Sejal More, in the portrait supplied by the clinic owner." loading="lazy" decoding="async">' +
-          '<div class="mc-pt-field"><small>Doctor Name</small><strong>Dr. Sejal More</strong></div>' +
-        '</div>' +
-        '<div class="mc-pt-field"><small>Schedule Time</small><strong>' + esc(schedTime) + '</strong></div>' +
-      '</div>' +
-      '<div class="mc-pt-foot">' +
-        '<button class="btn btn-sm btn-ghost" type="button" data-action="appointment" data-id="' + esc(a.id) + '">Details</button>' +
-        (a.status === 'new' && flexible ? '<button class="btn btn-sm btn-primary" type="button" data-action="appointment" data-id="' + esc(a.id) + '">Choose slot</button>' : '') +
-        (a.status === 'new' && !flexible ? '<button class="btn btn-sm btn-primary" type="button" data-action="confirm" data-id="' + esc(a.id) + '">Confirm</button>' : '') +
-        '<button class="btn btn-sm btn-quiet" type="button" data-action="patient" data-id="' + esc(a.patient_id || '') + '">Record</button>' +
-      '</div>' +
-    '</article>';
+  function openConfirm(title, html, okLabel, fn) {
+    state.confirmFn = fn;
+    openModal(title, '<p class="mc-confirm-text">' + html + '</p><div class="mc-modal-actions"><button type="button" class="mc-btn-ghost-pill" data-modal-close>Cancel</button><button type="button" class="mc-btn-dark-pill" data-action="confirm-ok">' + esc(okLabel) + '</button></div>', document.activeElement);
+    if (el.modalCard) el.modalCard.classList.add('is-confirm');
   }
 
-  /* Render Overview (Exact Medicare Dashboard Layout) */
+  /* ---------- Button / cursor gesture ---------- */
+  function playGesture(event) {
+    if (!el.shell || el.shell.hidden) return;
+    try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (_) {}
+    var target = event.target && event.target.closest ? event.target.closest('button, a, [role="button"], .mc-chip') : null;
+    if (!target || target.disabled) return;
+    var x = event.clientX, y = event.clientY;
+    if (!x && !y) { var r = target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    var halo = document.createElement('span'); halo.className = 'mc-gesture mc-gesture-halo';
+    var ring = document.createElement('span'); ring.className = 'mc-gesture mc-gesture-ring';
+    var cur = document.createElement('span'); cur.className = 'mc-gesture mc-gesture-cursor'; cur.innerHTML = CURSOR_SVG;
+    [halo, ring, cur].forEach(function (n) { n.style.left = x + 'px'; n.style.top = y + 'px'; document.body.appendChild(n); });
+    window.setTimeout(function () {
+      [halo, ring, cur].forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+    }, 720);
+    if (target.tagName === 'BUTTON' || target.tagName === 'A') {
+      target.classList.add('is-tapped');
+      window.setTimeout(function () { target.classList.remove('is-tapped'); }, 320);
+    }
+  }
+  function startClock() {
+    function tick() {
+      var txt = '';
+      try { txt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(new Date()); } catch (_) {}
+      var c = $('#mcClock'); if (c && txt) c.textContent = txt;
+    }
+    tick(); window.clearInterval(state.clockTimer); state.clockTimer = window.setInterval(tick, 20000);
+    var sub = $('.mc-clock-sub');
+    if (sub) sub.textContent = state.preview ? 'Preview · sample data' : 'IST · Clinic time';
+  }
+
+  /* ---------- Dashboard ---------- */
+  function statCard(ic, tone, label, value, badge, badgeTone) {
+    return '<article class="mc-stat">' +
+      '<div class="mc-stat-head"><span class="mc-stat-ic ' + (tone || '') + '">' + icon(ic) + '</span><span class="mc-stat-label">' + esc(label) + '</span></div>' +
+      '<div class="mc-stat-val"><strong>' + esc(value) + '</strong>' + (badge ? '<span class="mc-stat-badge ' + (badgeTone || '') + '">' + esc(badge) + '</span>' : '') + '</div>' +
+    '</article>';
+  }
+  function flowItem(a, kind) {
+    var flexible = a.request_type === 'availability';
+    var av = '<span class="mc-av ' + avatarClass(a.name || a.id) + '" aria-hidden="true">' + esc(initials(a.name)) + '</span>';
+    var top = '<div class="mc-flow-top">' + av +
+      '<div class="mc-flow-info"><div class="mc-flow-name">' + esc(a.name || 'Patient') + '</div>' +
+      '<div class="mc-flow-sub">' + esc(kind === 'expected' ? (flexible ? 'Flexible timing' : fmtTime(a.time)) : (fmtTime(a.time) + ' · Dr. Sejal')) + '</div></div></div>';
+    var statusRow, action = '', extraCls = '';
+    if (kind === 'expected') {
+      var label = flexible ? (a.availability || 'Flexible timing') : 'Unconfirmed';
+      statusRow = '<div class="mc-flow-status"><span class="mc-st-ic">' + icon('clock') + '</span><span>' + esc(label) + '</span>';
+      if (flexible) action = '<button class="mc-flow-action is-checkin" type="button" data-action="appointment" data-id="' + esc(a.id) + '">' + icon('calendar') + ' Choose slot</button>';
+      else action = '<button class="mc-flow-action is-checkin" type="button" data-action="flow" data-next="confirmed" data-id="' + esc(a.id) + '">' + icon('door') + ' Check in</button>';
+      statusRow += action + '</div>';
+    } else if (kind === 'waiting') {
+      statusRow = '<div class="mc-flow-status is-waiting"><span class="mc-st-ic">' + icon('clock') + '</span><span>Confirmed</span>' +
+        '<button class="mc-flow-action is-callin" type="button" data-action="flow" data-next="in_consult" data-id="' + esc(a.id) + '">' + icon('phone') + ' Call in</button></div>';
+    } else if (kind === 'consult') {
+      statusRow = '<div class="mc-flow-status is-consult"><span class="mc-st-ic">' + icon('activity') + '</span><span>' + esc(concernLabel(a.concern)) + '</span>' +
+        '<button class="mc-flow-action is-finish" type="button" data-action="flow" data-next="visited" data-id="' + esc(a.id) + '">' + icon('check') + ' Finish</button></div>';
+    } else {
+      extraCls = ' is-seen';
+      var seenLabel = a.status === 'follow_up' ? 'Follow-up' : 'Seen · ' + concernLabel(a.concern);
+      statusRow = '<div class="mc-flow-status is-seen"><span class="mc-st-ic">' + icon('check') + '</span><span>' + esc(seenLabel) + '</span></div>';
+    }
+    return '<article class="mc-flow-item' + extraCls + '" role="button" tabindex="0" data-action="appointment" data-id="' + esc(a.id) + '" aria-label="Open appointment for ' + esc(a.name || 'patient') + '">' + top + statusRow + '</article>';
+  }
+  function flowColumn(title, dotCls, items, kind, footer) {
+    var shown = items.slice(0, 4);
+    var more = items.length - shown.length;
+    var body = shown.length ? shown.map(function (a) { return flowItem(a, kind); }).join('') : '<div class="mc-flow-empty">Nothing here right now.</div>';
+    if (more > 0) {
+      var word = kind === 'seen' ? 'seen' : (kind === 'expected' ? 'requests' : (kind === 'waiting' ? 'waiting' : 'in consult'));
+      body += '<div class="mc-flow-foot">+' + more + ' more ' + word + '</div>';
+    }
+    return '<div class="mc-flow-col">' +
+      '<div class="mc-flow-col-head"><span class="mc-col-dot ' + (dotCls || '') + '"></span><h3>' + esc(title) + '</h3><span class="mc-flow-count">' + items.length + '</span></div>' +
+      body + (footer || '') + '</div>';
+  }
+  function countStatus(list, sts) {
+    return list.filter(function (a) { return sts.indexOf(a.status) >= 0; }).length;
+  }
+
   function renderOverview(d) {
     var target = $('#ovBody');
     if (!target || !d) return;
     state.lastOverview = d;
     var s = d.stats || {}, schedule = d.schedule || {}, settings = d.settings || {};
-    var selectedDate = d.date || s.today || '';
-    state.ovDate = selectedDate;
+    var td = d.date || todayIso();
+    if (!state.ovDateTouched) state.ovDate = td;
     if (el.scheduleWarn) el.scheduleWarn.hidden = settings.schedule_configured === '1';
     updateBadges(s.outboxQueued);
 
-    var bookedToday = (Number(s.todayConfirmed || 0) + Number(s.todayVisited || 0));
-    var capacity = Number(s.todayCapacity || 0);
-    var freeSlots = Number(s.todayFree || 0);
-    var apptPct = capacity > 0 ? Math.min(100, Math.max(12, Math.round((bookedToday / capacity) * 100))) : (s.todayTotal > 0 ? 60 : 28);
-    var visitorTotal = Number(s.chatToday || 0) + Number(s.outboxQueued || 0) + Number(s.todayTotal || 0);
-    var visitorPct = Math.min(100, Math.max(18, Math.round(((Number(s.delivered || 0) + Number(s.chatToday || 0) + 1) / Math.max(1, visitorTotal + 4)) * 100)));
+    var today = d.today || (d.recent || []).filter(function (a) { return a.date === td; });
+    var expected = today.filter(function (a) { return a.status === 'new'; }).sort(byTimeAsc);
+    var waiting = today.filter(function (a) { return a.status === 'confirmed'; }).sort(byTimeAsc);
+    var consult = today.filter(function (a) { return a.status === 'in_consult'; }).sort(byTimeAsc);
+    var seen = today.filter(function (a) { return a.status === 'visited' || a.status === 'follow_up'; }).sort(byTimeAsc);
+    var noShow = countStatus(today, ['no_show']);
+    var cancelled = countStatus(today, ['cancelled']);
 
-    /* Mini bar heights scaled from stats */
-    var barBase = [
-      Math.max(22, Math.min(54, 24 + Number(s.newAll || 0) * 6)),
-      Math.max(28, Math.min(58, 34 + Number(s.todayConfirmed || 0) * 8)),
-      Math.max(36, Math.min(60, 44 + Number(s.upcoming || 0) * 5)),
-      Math.max(20, Math.min(48, 22 + Number(s.outboxQueued || 0) * 6))
-    ];
+    var h = $('#hOverview');
+    if (h) h.textContent = greetingText() + ', ' + greetName(state.staff);
+    var eye = $('#ovEyebrow');
+    if (eye) eye.textContent = (state.preview ? 'Sample preview · ' : '') + fmtDateLong(td) + ' · Srushti Clinic';
 
-    /* Row 1: 4 KPI Cards */
-    var kpiHtml = '<section class="mc-kpi-grid" aria-label="Clinic summary metrics">' +
-      /* Card 1: Featured Sky-Blue Stethoscope Hero Card */
-      '<article class="mc-kpi-card is-hero">' +
-        '<div class="mc-kpi-top">' +
-          '<span class="mc-kpi-ic">' + ICONS.doctors + '</span>' +
-          '<span class="mc-kpi-title">All Patients</span>' +
-          '<button type="button" class="mc-kpi-dots" data-goto="patients" aria-label="Open patients">•••</button>' +
-        '</div>' +
-        '<div class="mc-kpi-val-row">' +
-          '<strong class="mc-kpi-big">' + esc(s.patients || 0) + '+</strong>' +
-          '<span class="mc-kpi-delta is-up">' + esc(s.newAll || 0) + ' new ▲</span>' +
-        '</div>' +
-        '<div class="mc-mini-bars" aria-hidden="true">' +
-          barBase.map(function (h) { return '<span class="mc-mini-bar" style="height:' + h + 'px"></span>'; }).join('') +
-        '</div>' +
-        '<p class="mc-kpi-foot-note">' + esc(s.upcoming || 0) + ' Upcoming Appointments</p>' +
-      '</article>' +
+    var remindBtn = $('#ovRemindBtn');
+    if (remindBtn) {
+      remindBtn.innerHTML = icon('wa') + ' Remind today <span class="mc-pill-dot">·</span> <span id="ovRemindCount">' + waiting.length + '</span>';
+      remindBtn.title = 'Open WhatsApp campaigns to send appointment reminders';
+    }
 
-      /* Card 2: Appointments */
-      '<article class="mc-kpi-card">' +
-        '<div class="mc-kpi-top">' +
-          '<span class="mc-kpi-ic">' + ICONS.appt + '</span>' +
-          '<span class="mc-kpi-title">Appointment</span>' +
-          '<button type="button" class="mc-kpi-dots" data-goto="requests" aria-label="Open requests">•••</button>' +
-        '</div>' +
-        '<div class="mc-kpi-val-row">' +
-          '<strong class="mc-kpi-big">' + esc(s.todayTotal || 0) + '</strong>' +
-          '<span class="mc-kpi-delta is-up">' + esc(s.todayNew || 0) + ' pending ▲</span>' +
-        '</div>' +
-        '<p class="mc-kpi-desc">' + esc(s.todayConfirmed || 0) + ' confirmed and ' + esc(s.todayVisited || 0) + ' visited today.</p>' +
-        '<div class="mc-progress-track" role="progressbar" aria-valuenow="' + apptPct + '" aria-valuemin="0" aria-valuemax="100">' +
-          '<div class="mc-progress-fill" style="width:' + apptPct + '%"></div>' +
-        '</div>' +
-      '</article>' +
-
-      /* Card 3: Total Slots (mirrors Total Rooms card) */
-      '<article class="mc-kpi-card">' +
-        '<div class="mc-kpi-top">' +
-          '<span class="mc-kpi-ic">' + ICONS.rooms + '</span>' +
-          '<span class="mc-kpi-title">Total Slots</span>' +
-          '<button type="button" class="mc-kpi-dots" data-goto-diary aria-label="Open diary">•••</button>' +
-        '</div>' +
-        '<div class="mc-slot-split">' +
-          '<div class="mc-split-row"><span class="mc-split-ic is-pink">' + ICONS.door + '</span><span>Booked Slots</span><strong>' + esc(bookedToday) + '</strong></div>' +
-          '<div class="mc-split-row"><span class="mc-split-ic is-amber">' + ICONS.door + '</span><span>Free Slots</span><strong>' + esc(freeSlots) + '</strong></div>' +
-        '</div>' +
-        '<div class="mc-kpi-val-row" style="margin:2px 0 0">' +
-          '<strong class="mc-kpi-big">' + esc(capacity) + '+</strong>' +
-          '<span class="mc-kpi-delta is-up">' + (capacity > 0 ? 'Active ▲' : 'Setup') + '</span>' +
-        '</div>' +
-      '</article>' +
-
-      /* Card 4: Visitors & Chats */
-      '<article class="mc-kpi-card">' +
-        '<div class="mc-kpi-top">' +
-          '<span class="mc-kpi-ic">' + ICONS.visitors + '</span>' +
-          '<span class="mc-kpi-title">Visitors</span>' +
-          '<button type="button" class="mc-kpi-dots" data-goto="chats" aria-label="Open chats">•••</button>' +
-        '</div>' +
-        '<div class="mc-kpi-val-row">' +
-          '<strong class="mc-kpi-big">' + esc(visitorTotal) + '+</strong>' +
-          '<span class="mc-kpi-delta is-up">' + esc(s.chatToday || 0) + ' chats ▲</span>' +
-        '</div>' +
-        '<p class="mc-kpi-desc">' + esc(s.outboxQueued || 0) + ' queued and ' + esc(s.delivered || 0) + ' sent in outbox.</p>' +
-        '<div class="mc-progress-track" role="progressbar" aria-valuenow="' + visitorPct + '" aria-valuemin="0" aria-valuemax="100">' +
-          '<div class="mc-progress-fill" style="width:' + visitorPct + '%"></div>' +
-        '</div>' +
-      '</article>' +
+    var seenCount = seen.length;
+    var noShowRate = Number(s.total30 || 0) > 0 ? Math.round((Number(s.noShow30 || 0) / Number(s.total30)) * 1000) / 10 : 0;
+    var statHtml = '<section class="mc-stat-grid" aria-label="Clinic summary">' +
+      statCard('calendar', '', 'Appointments today', today.length || Number(s.todayTotal || 0), seenCount + ' seen', '') +
+      statCard('door', 'is-amber', 'In the waiting room', waiting.length, consult.length + ' in consult', 'is-amber') +
+      statCard('chat', 'is-sky', 'Chats today', Number(s.chatToday || 0), 'WhatsApp & web', 'is-sky') +
+      statCard('activity', 'is-rose', 'No-shows, last 30 days', noShowRate.toFixed(1) + '%', Number(s.total30 || 0) > 0 ? (Number(s.noShow30 || 0) + ' of ' + Number(s.total30) + ' visits') : 'No visits yet', 'is-rose') +
     '</section>';
 
-    /* Filter appointments for Accepted vs In Queue tabs */
-    var allRecent = d.recent || [];
-    var filtered = allRecent.filter(function (a) {
-      if (state.ovFilter === 'accepted') return a.status === 'confirmed' || a.status === 'visited' || a.status === 'follow_up';
-      if (state.ovFilter === 'all') return true;
-      return a.status === 'new';
-    });
-    /* If current tab is empty, fall back smoothly to show message */
-    var cardsHtml = filtered.length
-      ? '<div class="mc-cards-grid">' + filtered.slice(0, 6).map(patientCard).join('') + '</div>'
-      : '<div class="adm-empty">No ' + (state.ovFilter === 'accepted' ? 'accepted' : (state.ovFilter === 'queue' ? 'queued' : '')) + ' appointments right now.</div>';
-
-    /* Row 2: Patient Overview White Container */
-    var ovHtml = '<section class="mc-overview-card">' +
-      '<div class="mc-ov-head">' +
-        '<h2>Patient Overview</h2>' +
-        '<div class="mc-ov-tools">' +
-          '<input type="date" id="ovDate" class="mc-date-pill" value="' + esc(selectedDate) + '" aria-label="Diary date">' +
-          '<button type="button" class="btn mc-add-btn" id="ovAddNew">Add New ▾</button>' +
-        '</div>' +
+    var flowFooter = noShow > 0
+      ? '<div class="mc-flow-foot is-danger">' + icon('flag') + ' ' + noShow + ' no-show today</div>'
+      : (cancelled > 0 ? '<div class="mc-flow-foot">' + cancelled + ' cancelled today</div>' : '');
+    var flowHtml = '<section class="mc-flow-card" aria-label="Patient flow">' +
+      '<div class="mc-flow-head">' +
+        '<div class="mc-flow-title"><span class="mc-flow-ic">' + icon('activity') + '</span><h2>Patient flow</h2></div>' +
+        '<span class="mc-flow-meta">' + waiting.length + ' waiting · ' + consult.length + ' in consult · ' + seenCount + ' seen</span>' +
+        '<button type="button" class="mc-flow-arrow" data-goto="requests" aria-label="Open clinic schedule" title="Open schedule">' + icon('arrowUpRight') + '</button>' +
       '</div>' +
-
-      '<div class="mc-mini-stats">' +
-        '<div class="mc-mini-stat"><div class="mc-mini-stat-lbl">In Queue</div><div class="mc-mini-stat-val"><strong>' + esc(s.newAll || 0) + '</strong><span class="mc-mini-pill">New</span><span class="mc-mini-stat-sub">Awaiting reply</span></div></div>' +
-        '<div class="mc-mini-stat"><div class="mc-mini-stat-lbl">Confirmed Today</div><div class="mc-mini-stat-val"><strong>' + esc(s.todayConfirmed || 0) + '</strong><span class="mc-mini-pill is-good">Live</span><span class="mc-mini-stat-sub">Booked today</span></div></div>' +
-        '<div class="mc-mini-stat"><div class="mc-mini-stat-lbl">Upcoming</div><div class="mc-mini-stat-val"><strong>' + esc(s.upcoming || 0) + '</strong><span class="mc-mini-pill">Active</span><span class="mc-mini-stat-sub">Scheduled</span></div></div>' +
-        '<div class="mc-mini-stat"><div class="mc-mini-stat-lbl">Outbox Queued</div><div class="mc-mini-stat-val"><strong>' + esc(s.outboxQueued || 0) + '</strong><span class="mc-mini-pill">Draft</span><span class="mc-mini-stat-sub">WhatsApp</span></div></div>' +
+      '<div class="mc-flow-grid">' +
+        flowColumn('Expected', '', expected, 'expected') +
+        flowColumn('Waiting room', 'is-waiting', waiting, 'waiting') +
+        flowColumn('In consult', 'is-consult', consult, 'consult') +
+        flowColumn('Seen', 'is-seen', seen, 'seen', flowFooter) +
       '</div>' +
-
-      '<div class="mc-seg-tabs" role="tablist" aria-label="Filter appointments">' +
-        '<button type="button" class="mc-seg-btn' + (state.ovFilter === 'accepted' ? ' is-active' : '') + '" data-ov-filter="accepted" role="tab" aria-selected="' + (state.ovFilter === 'accepted') + '">Accepted</button>' +
-        '<button type="button" class="mc-seg-btn' + (state.ovFilter === 'queue' ? ' is-active' : '') + '" data-ov-filter="queue" role="tab" aria-selected="' + (state.ovFilter === 'queue') + '">In Queue</button>' +
-        '<button type="button" class="mc-seg-btn' + (state.ovFilter === 'all' ? ' is-active' : '') + '" data-ov-filter="all" role="tab" aria-selected="' + (state.ovFilter === 'all') + '">All Recent</button>' +
-      '</div>' +
-
-      cardsHtml +
     '</section>';
 
-    /* Row 3: Live Clinic Diary + Outbox Preview */
-    var diaryHtml = '<div class="adm-two-col">' +
+    /* Lower row: today's diary + queued WhatsApp drafts */
+    var slots = schedule.slots || [];
+    var diaryInner;
+    if (schedule.closed && schedule.closedReason === 'not_configured') {
+      diaryInner = '<div class="adm-empty is-warn">Set the clinic&rsquo;s working days in <a href="#settings" data-goto="settings">Settings</a> to switch on live booking slots.</div>';
+    } else if (schedule.closed) {
+      diaryInner = '<div class="adm-empty">The clinic is closed on this date (' + esc(schedule.closedReason || 'closed') + ').</div>';
+    } else {
+      diaryInner = '<div class="mc-diary-slots">' + slots.map(function (slot) {
+        var booked = slot.appointment;
+        if (!booked) return '<div class="mc-diary-slot"><strong>' + esc(slot.label || fmtTime(slot.time)) + '</strong><span>' + esc(slot.reason || 'Open slot') + '</span></div>';
+        return '<div class="mc-diary-slot is-booked"><strong>' + esc(slot.label || fmtTime(slot.time)) + '</strong><span>' + esc(booked.name + ' · ' + shortStatus(booked.status)) + '</span><button type="button" data-action="appointment" data-id="' + esc(booked.id) + '">Open</button></div>';
+      }).join('') + '</div>';
+    }
+    var outboxList = d.outbox || [];
+    var lowerHtml = '<div class="mc-lower-grid">' +
       '<section class="adm-panel" id="mcDiaryPanel">' +
-        '<div class="adm-panel-head"><div><p class="adm-eyebrow">Clinic diary</p><h2>' + esc(schedule.label || fmtDate(selectedDate)) + '</h2></div><button class="btn btn-sm btn-ghost" type="button" data-goto="settings">Schedule</button></div>' +
-        (schedule.closed && schedule.closedReason === 'not_configured'
-          ? '<div class="adm-empty is-warn">Set the clinic&rsquo;s working days in Settings to switch on live booking slots.</div>'
-          : (schedule.closed
-            ? '<div class="adm-empty">The clinic is closed on this date (' + esc(schedule.closedReason || 'closed') + ').</div>'
-            : '<div class="adm-slot-grid">' + (schedule.slots || []).map(function (slot) {
-                var booked = slot.appointment;
-                var title = booked ? booked.name + ' · ' + statusText(booked.status) : (slot.reason || statusText(slot.state));
-                return '<div class="adm-slot is-' + esc(slot.state) + '"><strong>' + esc(slot.label || fmtTime(slot.time)) + '</strong><span>' + esc(title) + '</span>' + (booked ? '<button type="button" class="adm-inline" data-action="appointment" data-id="' + esc(booked.id) + '">Open</button>' : '') + '</div>';
-              }).join('') + '</div>')) +
+        '<div class="adm-panel-head"><div><p class="adm-eyebrow">Clinic diary</p><h2>' + esc(schedule.label || fmtDate(td)) + '</h2></div>' +
+        '<div class="mc-cal-tools"><input type="date" id="ovDate" class="mc-date-pill" value="' + esc(td) + '" aria-label="Diary date"><button class="btn btn-sm btn-ghost" type="button" data-goto="requests">Schedule</button></div></div>' +
+        diaryInner +
       '</section>' +
       '<section class="adm-panel">' +
-        '<div class="adm-panel-head"><div><p class="adm-eyebrow">Messaging</p><h2>WhatsApp Outbox</h2></div><button class="btn btn-sm btn-ghost" type="button" data-goto="outbox">Open outbox</button></div>' +
-        ((d.outbox || []).length
-          ? d.outbox.slice(0, 6).map(function (n) {
-              return '<div class="adm-list-row"><div><strong>' + esc(n.kind) + '</strong><small>' + esc(n.recipient === 'clinic' ? 'Clinic alert' : n.recipient) + ' · ' + esc(fmtStamp(n.created_at)) + '</small></div><span class="adm-status st-' + esc(n.status) + '">' + esc(n.status) + '</span></div>';
+        '<div class="adm-panel-head"><div><p class="adm-eyebrow">Messaging</p><h2>WhatsApp outbox</h2></div><button class="btn btn-sm btn-ghost" type="button" data-goto="outbox">Open outbox</button></div>' +
+        (outboxList.length
+          ? outboxList.slice(0, 6).map(function (n) {
+              return '<div class="mc-out-row"><div><strong>' + esc(kindTitle(n.kind)) + '</strong><small>' + esc((n.appt_name || (n.recipient === 'clinic' ? 'Clinic alert' : n.recipient)) + ' · ' + fmtStamp(n.created_at)) + '</small></div><span class="adm-status st-' + esc(n.status) + '">' + esc(n.status) + '</span></div>';
             }).join('')
-          : '<div class="adm-empty">No queued WhatsApp notifications.</div>') +
+          : '<div class="adm-empty">No queued WhatsApp messages right now.</div>') +
       '</section>' +
     '</div>';
 
-    target.innerHTML = kpiHtml + ovHtml + diaryHtml;
+    target.innerHTML = '<div class="mc-dashboard">' + statHtml + flowHtml + lowerHtml + '</div>';
 
     var dateInp = $('#ovDate');
-    if (dateInp) dateInp.addEventListener('change', function () { state.ovDate = dateInp.value; loadOverview(); });
-    var addBtn = $('#ovAddNew');
-    if (addBtn) addBtn.addEventListener('click', function (e) { openNewBooking(e.currentTarget); });
-
+    if (dateInp) dateInp.addEventListener('change', function () {
+      state.ovDate = dateInp.value; state.ovDateTouched = true; loadOverview();
+    });
     if (state.scrollToDiary) {
       state.scrollToDiary = false;
       var dp = $('#mcDiaryPanel');
       if (dp) dp.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
-
   function loadOverview() {
     var target = $('#ovBody');
     busy(target, 'Loading clinic dashboard…');
     get('/api/admin/overview?date=' + encodeURIComponent(state.ovDate || '')).then(renderOverview).catch(function (e) { errorBox(target, e.message); });
   }
 
+  /* ---------- Inbox ---------- */
+  function parseConv(c) {
+    var s = {}; try { s = JSON.parse(c.state || '{}'); } catch (_) {}
+    return {
+      id: c.id, raw: c,
+      channel: s.channel === 'whatsapp' ? 'whatsapp' : (s.channel || 'web'),
+      name: s.name || s.phone || 'Website visitor', phone: s.phone || '',
+      msg_count: Number(c.msg_count || 0), last_body: c.last_body || '',
+      last_role: c.last_role || '', updated_at: c.updated_at || '',
+      unread: Number(c.unread || 0), tags: Array.isArray(c.tags) ? c.tags : [],
+      assignee: c.assignee || '', messages: c.messages || null
+    };
+  }
+  function staffInitials() {
+    var nm = (state.staff && (state.staff.name || state.staff.username)) || '';
+    var parts = String(nm).replace(/\(Preview\)/i, '').trim().split(/\s+/).filter(function (w) { return !/^(dr|prof|mr|ms)\.?$/i.test(w); });
+    var a = parts[0] || 'S', b = parts[1] || parts[0] || 'M';
+    return ((a[0] || '') + (b[1] || b[0] || '')).toUpperCase();
+  }
+  function inboxUnread() {
+    return state.inbox.conversations.reduce(function (n, c) { return n + Number(c.unread || 0); }, 0);
+  }
+  function selectedConv() {
+    return state.inbox.conversations.filter(function (c) { return c.id === state.inbox.selected; })[0] || null;
+  }
+  function convMessages(conv) {
+    if (!conv) return null;
+    if (state.inbox.msgs[conv.id]) return state.inbox.msgs[conv.id];
+    if (conv.messages) { state.inbox.msgs[conv.id] = conv.messages; return conv.messages; }
+    return null;
+  }
+  function ensureConversation(conv, cb) {
+    if (convMessages(conv)) return cb();
+    get('/api/admin/conversations/' + encodeURIComponent(conv.id)).then(function (d) {
+      state.inbox.msgs[conv.id] = d.messages || [];
+      cb();
+    }).catch(function (e) {
+      state.inbox.loadingId = null;
+      showToast(e.message || 'Could not load the conversation.', true);
+      if (state.inbox.selected === conv.id) renderChatPanel();
+    });
+  }
+  function tagClass(t) {
+    var k = String(t || '').toLowerCase();
+    if (k === 'booking') return 'is-booking';
+    if (k === 'urgent') return 'is-urgent';
+    if (k === 'results') return 'is-results';
+    if (k === 'question') return 'is-question';
+    if (k === 'reschedule') return 'is-reschedule';
+    return '';
+  }
+  function inboxCounts() {
+    var convs = state.inbox.conversations;
+    var mine = staffInitials();
+    return {
+      all: convs.length,
+      unread: convs.filter(function (c) { return c.unread > 0; }).length,
+      unreadMsgs: inboxUnread(),
+      mine: convs.filter(function (c) { return c.assignee && c.assignee.toUpperCase() === mine; }).length,
+      waiting: convs.filter(function (c) { return c.last_role === 'user' || c.unread > 0; }).length,
+      messages: convs.reduce(function (n, c) { return n + Number(c.msg_count || 0); }, 0)
+    };
+  }
+  function loadChats() {
+    var target = $('#chBody'); busy(target, 'Loading conversations…');
+    var stats = $('#inboxStats'); if (stats) stats.innerHTML = '';
+    state.inbox.msgs = {};
+    get('/api/admin/conversations?limit=80').then(function (d) {
+      state.inbox.conversations = (d.conversations || []).map(parseConv);
+      if (state.inbox.selected && !state.inbox.conversations.some(function (c) { return c.id === state.inbox.selected; })) state.inbox.selected = null;
+      renderInboxShell();
+      renderInboxStats();
+      renderConvList();
+      if (state.inbox.selected) {
+        var conv = selectedConv();
+        if (conv) { state.inbox.loadingId = conv.id; renderChatPanel(); ensureConversation(conv, function () { if (state.inbox.loadingId === conv.id) state.inbox.loadingId = null; if (state.inbox.selected === conv.id) renderChatPanel(); }); }
+        else renderChatPanel();
+      } else renderChatPanel();
+      updateBadges(null, inboxUnread());
+    }).catch(function (e) { errorBox(target, e.message); });
+  }
+  function renderInboxStats() {
+    var box = $('#inboxStats'); if (!box) return;
+    var n = inboxCounts();
+    box.innerHTML =
+      statCard('chat', 'is-sky', 'Unread', n.unreadMsgs, n.unread ? n.unread + ' chat' + (n.unread > 1 ? 's' : '') : 'all caught up', 'is-sky') +
+      statCard('clock', 'is-amber', 'Waiting on us', n.waiting, 'reply pending', 'is-amber') +
+      statCard('message', '', 'Messages', n.messages, 'in transcripts', '') +
+      statCard('door', 'is-lilac', 'Open chats', n.all, 'conversations', 'is-plain');
+  }
+  function renderInboxShell() {
+    var target = $('#chBody'); if (!target) return;
+    var n = inboxCounts();
+    function tabBtn(key, label, count) {
+      var active = state.inbox.filter === key;
+      return '<button type="button" class="mc-conv-tab' + (active ? ' is-active' : '') + '" role="tab" aria-selected="' + active + '" data-ch-filter="' + key + '">' + label + ' <span>' + count + '</span></button>';
+    }
+    target.innerHTML =
+      '<div class="mc-conv-panel">' +
+        '<div class="mc-conv-search">' + icon('search') + '<input type="search" data-ch-search placeholder="Search name, phone, message" aria-label="Search conversations" value="' + esc(state.inbox.search) + '"></div>' +
+        '<div class="mc-conv-tabs" role="tablist" aria-label="Filter conversations">' +
+          tabBtn('all', 'All', n.all) + tabBtn('unread', 'Unread', n.unread) + tabBtn('mine', 'Mine', n.mine) +
+        '</div>' +
+        '<div class="mc-conv-list" id="mcConvList"></div>' +
+      '</div>' +
+      '<div class="mc-chat-panel" id="mcChatPanel"></div>';
+  }
+  function renderConvList() {
+    var box = $('#mcConvList'); if (!box) return;
+    var q = state.inbox.search.trim().toLowerCase();
+    var mine = staffInitials();
+    var list = state.inbox.conversations.filter(function (c) {
+      if (state.inbox.filter === 'unread' && !(c.unread > 0)) return false;
+      if (state.inbox.filter === 'mine' && c.assignee.toUpperCase() !== mine) return false;
+      if (q) {
+        var msgs = convMessages(c) || [];
+        var hay = (c.name + ' ' + c.phone + ' ' + c.last_body + ' ' + c.tags.join(' ') + ' ' + msgs.map(function (m) { return m.body; }).join(' ')).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    if (!list.length) {
+      box.innerHTML = '<div class="adm-empty">' + (q ? 'No conversations match your search.' : 'No conversations in this view.') + '</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (c) {
+      var active = c.id === state.inbox.selected;
+      var tags = c.tags.map(function (t) { return '<span class="mc-tag ' + tagClass(t) + '">' + esc(t) + '</span>'; }).join('');
+      var snip = (c.last_role === 'assistant' ? 'You: ' : '') + (c.last_body || 'No messages yet');
+      return '<button type="button" class="mc-conv-item' + (active ? ' is-active' : '') + '" data-action="conversation-open" data-id="' + esc(c.id) + '"' + (active ? ' aria-current="true"' : '') + '>' +
+        '<span class="mc-av ' + avatarClass(c.name || c.id) + '" aria-hidden="true">' + esc(initials(c.name)) + '</span>' +
+        '<span class="mc-conv-main">' +
+          '<span class="mc-conv-top"><span class="mc-conv-name">' + esc(c.name) + '</span></span>' +
+          '<span class="mc-conv-snip">' + esc(snip) + '</span>' +
+          (tags ? '<span class="mc-conv-tags">' + tags + '</span>' : '') +
+        '</span>' +
+        '<span class="mc-conv-side">' +
+          '<span class="mc-conv-time">' + esc(fmtConvTime(c.updated_at)) + '</span>' +
+          (c.unread > 0 ? '<span class="mc-conv-badge">' + esc(c.unread) + '</span>' : '') +
+          (c.assignee ? '<span class="mc-assignee" title="Assigned to ' + esc(c.assignee) + '">' + esc(c.assignee) + '</span>' : '') +
+        '</span>' +
+      '</button>';
+    }).join('');
+  }
+  function composerHtml(conv) {
+    var chips = [
+      ['Clinic hours', 'Our evening OPD runs 6–10 PM, Monday to Saturday. Which evening would suit you?'],
+      ['Parking', 'There is free patient parking behind the clinic — the entrance is on the side next to the pharmacy.'],
+      ['What to bring', 'Please bring any previous prescriptions, reports and a list of medicines you currently take.'],
+      ['Reschedule', 'No problem — which evening this week works for you instead?']
+    ];
+    return '<div class="mc-composer">' +
+      '<div class="mc-chips">' + chips.map(function (c) { return '<button type="button" class="mc-chip" data-chip="' + esc(c[1]) + '">' + icon('spark') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
+      '<div class="mc-compose-row">' +
+        '<button type="button" class="mc-compose-icon" data-action="chat-attach" aria-label="Attachment options" title="Attachments are shared from WhatsApp">' + icon('paperclip') + '</button>' +
+        '<input type="text" class="mc-compose-input" data-ch-input placeholder="Message ' + esc(firstName(conv.name)) + '…" aria-label="Message ' + esc(conv.name) + '" autocomplete="off">' +
+        '<button type="button" class="mc-send-btn" data-action="chat-send" aria-label="Send message" title="Send">' + icon('send') + '</button>' +
+      '</div>' +
+    '</div>';
+  }
+  function renderChatPanel() {
+    var panel = $('#mcChatPanel'); if (!panel) return;
+    var conv = selectedConv();
+    if (!conv) {
+      panel.innerHTML = '<div class="mc-chat-body"><div class="mc-chat-empty">' +
+        '<span class="mc-chat-empty-ic" aria-hidden="true">' + icon('chat') + '</span>' +
+        '<strong>Pick a conversation</strong><span>Choose a chat on the left to read messages and reply from the clinic desk.</span>' +
+      '</div></div>';
+      return;
+    }
+    var wa = conv.phone ? waLink(conv.phone) : '';
+    var head = '<div class="mc-chat-head">' +
+      '<span class="mc-av ' + avatarClass(conv.name || conv.id) + '" aria-hidden="true">' + esc(initials(conv.name)) + '</span>' +
+      '<div class="mc-chat-title"><strong>' + esc(conv.name) + '</strong><small>' + esc((conv.phone ? conv.phone + ' · ' : '') + (conv.channel === 'whatsapp' ? 'WhatsApp' : 'Website chat') + ' · ' + conv.msg_count + ' messages') + '</small></div>' +
+      (wa ? '<a class="mc-flow-arrow" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer" title="Open WhatsApp" aria-label="Open WhatsApp chat with ' + esc(conv.name) + '">' + icon('wa') + '</a>' : '') +
+      '<button type="button" class="mc-flow-arrow" data-action="conversation" data-id="' + esc(conv.id) + '" title="Open transcript" aria-label="Open full transcript">' + icon('file') + '</button>' +
+      '<button type="button" class="mc-flow-arrow" data-action="conversation-close" title="Close conversation" aria-label="Close conversation">' + icon('x') + '</button>' +
+    '</div>';
+
+    var bodyInner;
+    var msgs = convMessages(conv);
+    if (state.inbox.loadingId === conv.id || conv.messages === null && !msgs) {
+      if (state.inbox.loadingId === conv.id) {
+        bodyInner = '<div class="mc-chat-empty"><span class="adm-spinner" aria-hidden="true"></span>Loading messages…</div>';
+      }
+    }
+    if (!bodyInner) {
+      msgs = convMessages(conv);
+      if (!msgs) bodyInner = '<div class="mc-chat-empty"><strong>No messages loaded</strong><span>Reconnect to load this conversation.</span></div>';
+      else if (!msgs.length) bodyInner = '<div class="mc-chat-empty"><strong>No messages yet</strong><span>Use the box below to start the conversation.</span></div>';
+      else {
+        var html = '';
+        var lastDay = '';
+        var unreadN = Number(conv.unread || 0) || msgs.filter(function (m) { return m.unread; }).length;
+        var dividerDone = false;
+        msgs.forEach(function (m) {
+          var dl = dayLabelFor(m.created_at);
+          if (dl !== lastDay) { html += '<div class="mc-chat-day">' + esc(dl) + '</div>'; lastDay = dl; }
+          if (m.unread && !dividerDone) {
+            html += '<div class="mc-chat-unread"><span>' + esc(unreadN) + ' unread message' + (unreadN > 1 ? 's' : '') + '</span></div>';
+            dividerDone = true;
+          }
+          var out = m.role !== 'user';
+          html += '<div class="mc-bubble ' + (out ? 'is-out' : 'is-in') + '"><p>' + esc(m.body) + '</p>' +
+            '<div class="mc-bubble-time">' + esc(fmtClock(m.created_at)) + (out ? icon('checks') : '') + '</div></div>';
+        });
+        msgs.forEach(function (m) { if (m.unread) delete m.unread; });
+        bodyInner = html;
+      }
+    }
+    panel.innerHTML = head + '<div class="mc-chat-body" id="mcChatBody">' + bodyInner + '</div>' + composerHtml(conv);
+    var body = $('#mcChatBody');
+    if (body && msgs && msgs.length) body.scrollTop = body.scrollHeight;
+  }
+  function openConversation(id) {
+    var conv = state.inbox.conversations.filter(function (c) { return c.id === id; })[0];
+    if (!conv) return;
+    state.inbox.selected = id;
+    if (conv.unread > 0) {
+      conv.unread = 0;
+      if (state.preview && conv.raw) { conv.raw.unread = 0; }
+    }
+    renderInboxStats();
+    renderConvList();
+    if (convMessages(conv)) {
+      state.inbox.loadingId = null;
+      renderChatPanel();
+    } else {
+      state.inbox.loadingId = id;
+      renderChatPanel();
+      ensureConversation(conv, function () {
+        if (state.inbox.loadingId === id) state.inbox.loadingId = null;
+        if (state.inbox.selected === id) renderChatPanel();
+      });
+    }
+    updateBadges(null, inboxUnread());
+  }
+  function sendChat(btn) {
+    var conv = selectedConv(); if (!conv) return;
+    var input = $('[data-ch-input]'); if (!input) return;
+    var text = input.value.trim();
+    if (!text) { showToast('Type a message first.', true); input.focus(); return; }
+    btn.classList.add('is-sending');
+    var msg = { role: 'assistant', body: text, created_at: new Date().toISOString() };
+    if (state.preview) {
+      window.setTimeout(function () {
+        var list = convMessages(conv) || [];
+        list.push(msg); state.inbox.msgs[conv.id] = list;
+        conv.msg_count = Number(conv.msg_count || 0) + 1; conv.last_body = text; conv.last_role = 'assistant'; conv.updated_at = msg.created_at;
+        if (conv.raw) {
+          conv.raw.msg_count = conv.msg_count; conv.raw.last_body = text; conv.raw.last_role = 'assistant'; conv.raw.updated_at = msg.created_at;
+          conv.raw.messages = list; conv.raw.msg_count = list.length;
+        }
+        input.value = ''; input.classList.remove('is-ready');
+        renderConvList(); renderChatPanel(); renderInboxStats();
+        showToast('Message added to the sample transcript.');
+      }, 420);
+      return;
+    }
+    /* Live deployment: no server-side send endpoint exists, so hand off to WhatsApp. */
+    var link = conv.phone ? waLink(conv.phone, text) : '';
+    if (link) {
+      window.open(link, '_blank', 'noopener');
+      showToast('Opening WhatsApp — press send there to deliver the reply.');
+    } else {
+      clipboard(text).then(function () { showToast('Reply copied — paste it into your WhatsApp chat.'); }).catch(function () { showToast('Could not copy the reply.', true); });
+    }
+    window.setTimeout(function () { btn.classList.remove('is-sending'); }, 600);
+  }
+  function renderTranscript(sessionId, msgs) {
+    openModal('Conversation transcript', '<p class="adm-note">Session ' + esc(sessionId) + '</p><div class="adm-transcript">' + (msgs || []).map(function (m) {
+      return '<article class="adm-bubble is-' + esc(m.role) + '"><small>' + esc(m.role === 'user' ? 'Visitor' : 'Assistant') + ' · ' + esc(fmtStamp(m.created_at)) + '</small><p>' + esc(m.body) + '</p></article>';
+    }).join('') + '</div>');
+  }
+
+  /* ---------- Schedule ---------- */
+  function parseHM(t) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+  }
+  function hhmm(min) { return pad2(Math.floor(min / 60) % 24) + ':' + pad2(min % 60); }
+  function hourLabel(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    var period = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+    return h + (m ? ':' + pad2(m) : '') + ' ' + period;
+  }
+  function opdTimes() {
+    var s = state.sch.settings || {};
+    var startMin = parseHM(s.opd_start || '18:00');
+    var endMin = parseHM(s.opd_end || '22:00');
+    if (endMin <= startMin) endMin = startMin + 240;
+    var slot = Number(s.slot_minutes || 30);
+    if (!(slot > 0)) slot = 30;
+    return { startMin: startMin, endMin: endMin, slot: slot };
+  }
+  function ensureSchState() {
+    var td = todayIso();
+    if (!state.sch.weekStart) state.sch.weekStart = startOfWeekIso(td);
+    if (!state.sch.selectedDate) state.sch.selectedDate = td;
+    if (!state.sch.view) state.sch.view = 'week';
+  }
+  function isHoliday(iso) {
+    return (state.sch.holidays || []).filter(function (h) { return h.date === iso; })[0] || null;
+  }
+  function renderSchedule() {
+    var root = $('#schRoot'); if (!root) return;
+    ensureSchState();
+    var HOUR_H = 68;
+    var opts = opdTimes();
+    var viewStartMin = Math.max(0, opts.startMin - 240);
+    var viewEndMin = opts.endMin;
+    var totalMin = Math.max(60, viewEndMin - viewStartMin);
+    var totalPx = Math.round(totalMin / 60 * HOUR_H);
+    var prePx = Math.round((opts.startMin - viewStartMin) / 60 * HOUR_H);
+    var td = todayIso();
+    var appts = (state.sch.appts || []).filter(function (a) { return a.request_type === 'appointment' || a.status !== 'new'; });
+    var scheduled = appts.filter(function (a) { return a.status !== 'new'; });
+    var weekStart = state.sch.weekStart;
+    var weekDates = [];
+    for (var i = 0; i < 6; i++) weekDates.push(addDaysIso(weekStart, i));
+    var weekEnd = weekDates[5];
+    var weekAppts = scheduled.filter(function (a) { return a.date >= weekStart && a.date <= weekEnd; });
+    var activeWeek = weekAppts.filter(function (a) { return a.status !== 'cancelled' && a.status !== 'no_show'; });
+    var confirmedWeek = activeWeek.filter(function (a) { return a.status === 'confirmed' || a.status === 'in_consult'; });
+    var completedWeek = activeWeek.filter(function (a) { return a.status === 'visited' || a.status === 'follow_up'; });
+    var pendingAll = (state.sch.appts || []).filter(function (a) { return a.status === 'new'; });
+    var todayActive = activeWeek.filter(function (a) { return a.date === td; }).length;
+    var confPct = activeWeek.length ? Math.round((confirmedWeek.length / activeWeek.length) * 100) : 0;
+    var capacityPerDay = Math.max(1, Math.floor((opts.endMin - opts.startMin) / opts.slot));
+
+    var statsHtml = '<div class="mc-stat-grid">' +
+      statCard('calendar', '', 'Booked this week', activeWeek.length, todayActive + ' today', '') +
+      statCard('check', 'is-sky', 'Confirmed', confPct + '%', confirmedWeek.length + ' upcoming', 'is-sky') +
+      statCard('activity', 'is-amber', 'Completed', completedWeek.length, 'seen this week', 'is-amber') +
+      statCard('message', 'is-lilac', 'New requests', pendingAll.length, 'awaiting reply', 'is-plain') +
+    '</div>';
+
+    var barHtml = '<div class="mc-doc-row">' +
+      '<div class="mc-doc-pills">' +
+        '<span class="mc-doc-pill is-active"><i></i> Dr. Sejal More</span>' +
+        '<span class="mc-doc-pill">' + icon('clock') + ' OPD ' + esc(fmtTime(hhmm(opts.startMin))) + ' – ' + esc(fmtTime(hhmm(opts.endMin))) + '</span>' +
+      '</div>' +
+      '<label class="mc-switch"><input type="checkbox" data-sch-cancelled' + (state.sch.showCancelled ? ' checked' : '') + '><span class="mc-switch-track" aria-hidden="true"></span><span>Show cancelled</span></label>' +
+    '</div>';
+
+    var cols = state.sch.view === 'day'
+      ? [{ iso: state.sch.selectedDate, dow: DAY_SHORT[parseIso(state.sch.selectedDate).getDay()], num: parseIso(state.sch.selectedDate).getDate() }]
+      : weekDates.map(function (iso) { var d = parseIso(iso); return { iso: iso, dow: DAY_SHORT[d.getDay()], num: d.getDate() }; });
+    var rangeLabel = state.sch.view === 'day'
+      ? fmtDateLong(state.sch.selectedDate)
+      : ('Week of ' + fmtDateShort(weekDates[0]) + ' – ' + fmtDateShort(weekDates[5]));
+
+    var headCells = cols.map(function (c) {
+      var hol = isHoliday(c.iso);
+      var count = hol ? 0 : activeWeek.filter(function (a) { return a.date === c.iso; }).length;
+      var pct = Math.min(100, Math.round((count / capacityPerDay) * 100));
+      var cls = 'mc-cal-dayhead' + (c.iso === state.sch.selectedDate ? ' is-selected' : '') + (c.iso === td ? ' is-today' : '');
+      return '<button type="button" class="' + cls + '" data-cal-day="' + esc(c.iso) + '" title="Open ' + esc(fmtDate(c.iso)) + '">' +
+        '<div class="mc-cal-dow">' + esc(c.dow) + (c.iso === td ? ' · Today' : '') + '</div>' +
+        '<div class="mc-cal-date">' + esc(c.num) + '</div>' +
+        '<div class="mc-cal-daymeta">' + (hol ? 'Closed' : (count + ' booked')) + '</div>' +
+        '<div class="mc-cal-daybar"><i style="width:' + pct + '%"></i></div>' +
+      '</button>';
+    }).join('');
+
+    var timesHtml = '<div class="mc-cal-times" style="height:' + totalPx + 'px" aria-hidden="true">';
+    for (var m = viewStartMin; m <= viewEndMin; m += 60) {
+      timesHtml += '<span class="mc-cal-time" style="top:' + Math.round((m - viewStartMin) / 60 * HOUR_H) + 'px">' + esc(hourLabel(m)) + '</span>';
+    }
+    timesHtml += '</div>';
+
+    var colHtml = cols.map(function (c) {
+      var hol = isHoliday(c.iso);
+      var inner = '';
+      if (hol) {
+        inner += '<div class="mc-cal-band is-full" style="top:0;height:' + totalPx + 'px"><span>CLOSED · ' + esc(hol.reason || 'Clinic holiday') + '</span></div>';
+      } else {
+        if (prePx > 0) inner += '<div class="mc-cal-band" style="top:0;height:' + prePx + 'px"><span>Opens ' + esc(fmtTime(hhmm(opts.startMin))) + '</span></div>';
+        scheduled.forEach(function (a) {
+          if (a.date !== c.iso) return;
+          if (!state.sch.showCancelled && (a.status === 'cancelled' || a.status === 'no_show')) return;
+          if (a.status === 'new') return;
+          var sMin = parseHM(a.time);
+          if (!sMin && a.time !== '00:00') return;
+          var eMin = sMin + opts.slot;
+          if (eMin <= viewStartMin || sMin >= viewEndMin) return;
+          var top = Math.round((Math.max(sMin, viewStartMin) - viewStartMin) / 60 * HOUR_H);
+          var h = Math.max(22, Math.round((Math.min(eMin, viewEndMin) - Math.max(sMin, viewStartMin)) / 60 * HOUR_H) - 3);
+          var label = a.name || 'Patient';
+          var sub = fmtTime(a.time) + ' · ' + shortStatus(a.status);
+          inner += '<button type="button" class="mc-cal-event st-' + esc(a.status) + '" style="top:' + top + 'px;height:' + h + 'px" data-action="appointment" data-id="' + esc(a.id) + '" title="' + esc(label + ' · ' + sub + ' · ' + concernLabel(a.concern)) + '">' +
+            '<strong>' + esc(label) + '</strong>' + (h >= 40 ? '<span>' + esc(sub) + '</span>' : '') + '</button>';
+        });
+      }
+      return '<div class="mc-cal-col' + (c.iso === td ? ' is-today' : '') + '" style="height:' + totalPx + 'px">' + inner + '</div>';
+    }).join('');
+
+    var legend = '<div class="mc-cal-legend">' +
+      '<span class="mc-legend-item"><i class="mc-legend-dot is-confirmed"></i> Confirmed</span>' +
+      '<span class="mc-legend-item"><i class="mc-legend-dot is-in_consult"></i> In consult</span>' +
+      '<span class="mc-legend-item"><i class="mc-legend-dot is-visited"></i> Seen / follow-up</span>' +
+      '<span class="mc-legend-item"><i class="mc-legend-dot is-cancelled"></i> Cancelled / no-show</span>' +
+      '<span class="mc-legend-note">' + esc(fmtTime(hhmm(opts.startMin)) + ' – ' + fmtTime(hhmm(opts.endMin)) + ' · ' + opts.slot + ' min slots') + '</span>' +
+    '</div>';
+
+    var calHtml = '<section class="mc-cal-card" aria-label="Clinic calendar">' +
+      '<div class="mc-cal-head">' +
+        '<div><div class="mc-cal-title-row"><h2>' + esc(rangeLabel) + '</h2><span class="mc-cal-pill">Evening OPD</span></div>' +
+        '<p class="mc-cal-sub">Dr. Sejal More · ' + (state.preview ? 'sample preview' : 'live clinic diary') + '</p></div>' +
+        '<div class="mc-cal-tools">' +
+          '<button type="button" class="mc-cal-navbtn" data-cal-nav="-1" aria-label="Previous ' + (state.sch.view === 'day' ? 'day' : 'week') + '">' + icon('chevronLeft') + '</button>' +
+          '<button type="button" class="mc-cal-today-btn" data-cal-today>Today</button>' +
+          '<button type="button" class="mc-cal-navbtn" data-cal-nav="1" aria-label="Next ' + (state.sch.view === 'day' ? 'day' : 'week') + '">' + icon('chevronRight') + '</button>' +
+          '<div class="mc-cal-seg" role="tablist" aria-label="Calendar view">' +
+            '<button type="button" class="mc-cal-segbtn' + (state.sch.view === 'day' ? ' is-active' : '') + '" role="tab" aria-selected="' + (state.sch.view === 'day') + '" data-cal-view="day">Day</button>' +
+            '<button type="button" class="mc-cal-segbtn' + (state.sch.view === 'week' ? ' is-active' : '') + '" role="tab" aria-selected="' + (state.sch.view === 'week') + '" data-cal-view="week">Week</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mc-cal-scroll"><div class="mc-cal' + (state.sch.view === 'day' ? ' is-day' : '') + '" style="--hour-h:' + HOUR_H + 'px">' +
+        '<div class="mc-cal-corner"></div>' + headCells + timesHtml + colHtml +
+      '</div></div>' + legend +
+    '</section>';
+
+    root.innerHTML = statsHtml + barHtml + calHtml;
+  }
+  function renderRequests(d) {
+    var target = $('#rqBody'); if (!target) return;
+    var rows = (d && d.appointments) || [];
+    if (!rows.length) {
+      target.innerHTML = '<div class="adm-empty" style="grid-column:1/-1">No requests match these filters.</div>';
+      return;
+    }
+    target.innerHTML = rows.map(function (a) {
+      var flexible = a.request_type === 'availability';
+      var st = a.status || 'new';
+      var actions = '<button class="btn btn-sm btn-ghost" type="button" data-action="appointment" data-id="' + esc(a.id) + '">Details</button>';
+      if (st === 'new') {
+        if (flexible) actions += '<button class="btn btn-sm btn-primary" type="button" data-action="appointment" data-id="' + esc(a.id) + '">Choose slot</button>';
+        else actions += '<button class="btn btn-sm btn-primary" type="button" data-action="confirm" data-id="' + esc(a.id) + '">Confirm</button>';
+      }
+      actions += '<button class="btn btn-sm btn-quiet" type="button" data-action="patient" data-id="' + esc(a.patient_id || '') + '">Record</button>';
+      return '<article class="mc-req-card">' +
+        '<div class="mc-req-top"><span class="mc-av ' + avatarClass(a.name || a.id) + '" aria-hidden="true">' + esc(initials(a.name)) + '</span>' +
+          '<div class="mc-req-name"><strong>' + esc(a.name || 'Patient') + '</strong><small>#' + esc(a.ref || a.id) + ' · ' + esc(concernLabel(a.concern)) + '</small></div>' +
+          '<span class="adm-status st-' + esc(st) + '">' + esc(shortStatus(st)) + '</span></div>' +
+        '<div class="mc-req-meta">' +
+          '<span>Date<strong>' + esc(fmtDate(a.date)) + '</strong></span>' +
+          '<span>Time<strong>' + esc(flexible ? 'Flexible' : fmtTime(a.time)) + '</strong></span>' +
+          '<span>Mobile<strong>' + esc(a.phone || '—') + '</strong></span>' +
+          '<span>Received<strong>' + esc(fmtShortDate(a.created_at)) + '</strong></span>' +
+        '</div>' +
+        (a.availability ? '<div class="mc-camp-note">' + icon('clock') + '<span>' + esc(a.availability) + '</span></div>' : '') +
+        '<div class="mc-req-foot">' + actions + '</div>' +
+      '</article>';
+    }).join('');
+  }
   function loadRequests() {
     var target = $('#rqBody'); busy(target, 'Loading appointment requests…');
+    ensureSchState();
     var p = new URLSearchParams();
-    if ($('#rqQ').value.trim()) p.set('q', $('#rqQ').value.trim());
-    if ($('#rqStatus').value) p.set('status', $('#rqStatus').value);
-    if ($('#rqDate').value) p.set('date', $('#rqDate').value);
-    get('/api/admin/appointments?' + p.toString()).then(function (d) {
-      target.innerHTML = (d.appointments || []).length
-        ? d.appointments.map(patientCard).join('')
-        : '<div class="adm-empty" style="grid-column:1/-1">No requests match these filters.</div>';
+    if ($('#rqQ') && $('#rqQ').value.trim()) p.set('q', $('#rqQ').value.trim());
+    if ($('#rqStatus') && $('#rqStatus').value) p.set('status', $('#rqStatus').value);
+    if ($('#rqDate') && $('#rqDate').value) p.set('date', $('#rqDate').value);
+    var jobs = [get('/api/admin/appointments?' + p.toString()), get('/api/admin/appointments?limit=500')];
+    jobs.push(state.sch.settings ? Promise.resolve(null) : get('/api/admin/settings').catch(function () { return null; }));
+    jobs.push(state.sch.holidaysLoaded ? Promise.resolve(null) : get('/api/admin/holidays').catch(function () { return null; }));
+    Promise.all(jobs).then(function (res) {
+      renderRequests(res[0]);
+      state.sch.appts = (res[1] && res[1].appointments) || [];
+      if (res[2] && res[2].settings) state.sch.settings = res[2].settings;
+      if (res[3] && res[3].holidays) { state.sch.holidays = res[3].holidays; state.sch.holidaysLoaded = true; }
+      if (el.scheduleWarn) el.scheduleWarn.hidden = !state.sch.settings || state.sch.settings.schedule_configured === '1';
+      renderSchedule();
     }).catch(function (e) { errorBox(target, e.message); });
   }
 
+  /* ---------- Campaigns ---------- */
+  var TEMPLATE_KINDS = [
+    { name: 'appointment_received', category: 'utility', title: 'Appointment request received', body: 'Hello {{1}}, your appointment request {{2}} for {{3}} at Srushti Clinic is received. Your slot is NOT confirmed until the clinic replies here.' },
+    { name: 'consultation_request_received', category: 'utility', title: 'Consultation request received', body: 'Hello {{1}}, we received consultation request {{2}}. Your availability: {{3}}. The clinic will contact you with an appointment time.' },
+    { name: 'appointment_confirmed', category: 'utility', title: 'Appointment confirmed', body: 'Hello {{1}}, your appointment at Srushti Clinic is CONFIRMED for {{2}} at {{3}}. Ref {{4}}. Reply RESCHEDULE or CANCEL if needed.' },
+    { name: 'appointment_reminder_24h', category: 'utility', title: 'Appointment reminder · 24 hours', body: 'Reminder: your appointment at Srushti Clinic is tomorrow, {{1}} at {{2}}. Ref {{3}}.' },
+    { name: 'appointment_reminder_2h', category: 'utility', title: 'Appointment reminder · 2 hours', body: 'Reminder: your appointment at Srushti Clinic is in about 2 hours ({{1}}, {{2}}). Ref {{3}}.' },
+    { name: 'appointment_rescheduled', category: 'utility', title: 'Appointment rescheduled', body: 'Hello {{1}}, your appointment {{2}} has been moved to {{3}} at {{4}} (subject to clinic confirmation).' },
+    { name: 'appointment_cancelled', category: 'utility', title: 'Appointment cancelled', body: 'Hello {{1}}, your appointment {{2}} for {{3}} at {{4}} has been cancelled. Message us to book a new slot.' },
+    { name: 'aftercare_general', category: 'utility', title: 'Aftercare advice', body: 'Hello {{1}}, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.' },
+    { name: 'next_sitting_reminder', category: 'utility', title: 'Next sitting reminder', body: 'Hello {{1}}, it is time to plan your next sitting ({{2}}). Reply BOOK to choose a slot.' },
+    { name: 'feedback_request', category: 'utility', title: 'Feedback request', body: 'Hello {{1}}, thank you for visiting Srushti Clinic. We would value your feedback. Reply with your experience - we only publish reviews with your written permission.' },
+    { name: 'doctor_new_booking', category: 'utility', title: 'Doctor new-booking alert', body: 'New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.' }
+  ];
+  function groupCampaigns(items) {
+    var map = {}, order = [];
+    (items || []).forEach(function (n) {
+      var k = n.kind || 'note';
+      if (!map[k]) { map[k] = { kind: k, items: [] }; order.push(k); }
+      map[k].items.push(n);
+    });
+    order.sort(function (a, b) { return new Date(map[b].items[0].created_at || 0) - new Date(map[a].items[0].created_at || 0); });
+    return order.map(function (k) { return map[k]; });
+  }
+  function loadOutbox() {
+    var target = $('#obBody'); busy(target, 'Loading WhatsApp outbox…');
+    get('/api/admin/outbox').then(function (d) {
+      state.campaign.items = d.items || [];
+      state.campaign.wa = d.wa || {};
+      var cloud = !!(d.wa && d.wa.cloudConfigured);
+      var mode = $('#obMode');
+      if (mode) {
+        mode.textContent = cloud ? 'WhatsApp Cloud API is connected — approved templates can be sent directly from here.' : 'Outbox mode — open each WhatsApp draft from the clinic account, send it, then mark it as sent.';
+        mode.className = 'adm-banner ' + (cloud ? 'is-good' : 'is-warn');
+      }
+      renderOutboxTabs();
+      renderOutboxBody();
+      updateBadges(state.campaign.items.filter(function (n) { return n.status === 'queued'; }).length);
+    }).catch(function (e) { errorBox(target, e.message); });
+  }
+  function renderOutboxTabs() {
+    var tabs = $('#obTabs'); if (!tabs) return;
+    var groups = groupCampaigns(state.campaign.items);
+    var tab = state.campaign.tab;
+    tabs.innerHTML =
+      '<button type="button" class="mc-camp-tab' + (tab === 'broadcasts' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'broadcasts') + '" data-ob-tab="broadcasts">Broadcasts <span>' + groups.length + '</span></button>' +
+      '<button type="button" class="mc-camp-tab' + (tab === 'templates' ? ' is-active' : '') + '" role="tab" aria-selected="' + (tab === 'templates') + '" data-ob-tab="templates">Templates <span>' + TEMPLATE_KINDS.length + '</span></button>';
+  }
+  function campaignTone(kind) {
+    if (/reminder/.test(kind)) return { ic: 'clock', cls: 'is-amber' };
+    if (/aftercare|feedback/.test(kind)) return { ic: 'heart', cls: 'is-rose' };
+    if (/received|confirmed|booking|rescheduled/.test(kind)) return { ic: 'calendar', cls: 'is-mint' };
+    return { ic: 'megaphone', cls: '' };
+  }
+  function campaignCard(g) {
+    var queued = g.items.filter(function (n) { return n.status === 'queued'; });
+    var sent = g.items.length - queued.length;
+    var latest = g.items.slice().sort(byNewest)[0] || {};
+    var title = kindTitle(g.kind);
+    var tone = campaignTone(g.kind);
+    var recipients = {};
+    g.items.forEach(function (n) { if (n.recipient && n.recipient !== 'clinic') recipients[n.recipient] = 1; });
+    var recCount = Object.keys(recipients).length;
+    var statusLabel = queued.length ? (sent ? 'Partially sent' : 'Queued') : 'Sent';
+    var badgeCls = queued.length ? 'st-queued' : 'st-sent';
+    var foot = '';
+    if (queued.length) foot += '<button type="button" class="mc-send-btn" data-action="campaign-send" data-kind="' + esc(g.kind) + '">' + icon('send') + ' Send now</button>';
+    else foot += '<span class="adm-status st-sent">All sent</span>';
+    foot += '<button type="button" class="btn btn-sm btn-ghost" data-action="copy" data-text="' + esc(latest.body || '') + '">' + icon('copy') + ' Copy text</button>';
+    foot += '<button type="button" class="mc-flow-arrow" data-action="campaign-drafts" data-kind="' + esc(g.kind) + '" style="margin-left:auto" title="View messages" aria-label="View messages for ' + esc(title) + '">' + icon('more') + '</button>';
+    return '<article class="mc-camp-card">' +
+      '<div class="mc-camp-head">' +
+        '<span class="mc-camp-ic ' + tone.cls + '">' + icon(tone.ic) + '</span>' +
+        '<div class="mc-camp-title"><h2>' + esc(title) + '</h2><span class="mc-camp-slug">' + esc(g.kind) + '</span></div>' +
+        '<span class="adm-status ' + badgeCls + '">' + esc(statusLabel) + '</span>' +
+      '</div>' +
+      '<div class="mc-camp-meta">' +
+        '<span>' + icon('users') + '<strong>' + g.items.length + '</strong> message' + (g.items.length === 1 ? '' : 's') + '</span>' +
+        '<span>' + icon('send') + '<strong>' + sent + '</strong> sent</span>' +
+        '<span>' + icon('clock') + '<strong>' + queued.length + '</strong> queued</span>' +
+        (recCount ? '<span>' + icon('phone') + '<strong>' + recCount + '</strong> patient' + (recCount === 1 ? '' : 's') + '</span>' : '') +
+        '<span>' + icon('calendar') + 'Latest ' + esc(fmtStamp(latest.created_at)) + '</span>' +
+      '</div>' +
+      '<div class="mc-camp-note">' + icon('lock') + '<span>' + (queued.length
+        ? 'Only patients who agreed to WhatsApp updates are messaged. ' + queued.length + ' draft' + (queued.length === 1 ? '' : 's') + ' waiting in the outbox.'
+        : 'Only patients who agreed to WhatsApp updates are messaged. Nothing waiting to send.') + '</span></div>' +
+      '<div class="mc-camp-preview"><div class="mc-camp-msg"><div class="mc-camp-msg-title">' + esc(title) + '</div><div class="mc-camp-msg-body">' + esc(latest.body || '') + '</div></div></div>' +
+      '<div class="mc-camp-foot">' + foot + '</div>' +
+    '</article>';
+  }
+  function renderOutboxBody() {
+    var target = $('#obBody'); if (!target) return;
+    if (state.campaign.tab === 'templates') {
+      target.innerHTML = TEMPLATE_KINDS.map(function (t) {
+        return '<article class="mc-camp-card">' +
+          '<div class="mc-camp-head">' +
+            '<span class="mc-camp-ic is-mint">' + icon('file') + '</span>' +
+            '<div class="mc-camp-title"><h2>' + esc(t.title) + '</h2><span class="mc-camp-slug">' + esc(t.name) + '</span></div>' +
+            '<span class="adm-status st-closed">' + esc(t.category) + '</span>' +
+          '</div>' +
+          '<div class="mc-camp-preview"><div class="mc-camp-msg"><div class="mc-camp-msg-title">' + esc(t.title) + '</div><div class="mc-camp-msg-body">' + esc(t.body) + '</div></div></div>' +
+          '<div class="mc-camp-foot"><span class="mc-camp-foot-note">' + icon('lock') + ' Draft wording stored on the server — placeholders like {{1}} are filled per patient when a message is queued.</span>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-action="copy" data-text="' + esc(t.body) + '">' + icon('copy') + ' Copy</button></div>' +
+        '</article>';
+      }).join('');
+      return;
+    }
+    var items = state.campaign.items || [];
+    var groups = groupCampaigns(items);
+    var queued = items.filter(function (n) { return n.status === 'queued'; }).length;
+    var sent = items.length - queued;
+    var recs = {};
+    items.forEach(function (n) { if (n.recipient && n.recipient !== 'clinic') recs[n.recipient] = 1; });
+    var statsHtml = '<div class="mc-stat-grid">' +
+      statCard('send', '', 'Messages sent', sent, 'from the outbox', '') +
+      statCard('clock', 'is-amber', 'Queued drafts', queued, queued ? 'awaiting send' : 'all clear', 'is-amber') +
+      statCard('users', 'is-sky', 'Patients reached', Object.keys(recs).length, 'unique numbers', 'is-sky') +
+      statCard('megaphone', 'is-lilac', 'Campaign types', groups.length, 'message kinds', 'is-plain') +
+    '</div>';
+    target.innerHTML = statsHtml + (groups.length
+      ? groups.map(campaignCard).join('')
+      : '<div class="adm-empty">No WhatsApp messages in the outbox yet. Confirm, reschedule or cancel an appointment to queue one.</div>');
+  }
+  function findCampaign(kind) {
+    return groupCampaigns(state.campaign.items).filter(function (g) { return g.kind === kind; })[0] || null;
+  }
+  function openCampaignSend(kind) {
+    var g = findCampaign(kind); if (!g) return;
+    var queued = g.items.filter(function (n) { return n.status === 'queued'; });
+    if (!queued.length) return showToast('Nothing queued for this campaign.', true);
+    var sent = g.items.length - queued.length;
+    var cloud = !!(state.campaign.wa && state.campaign.wa.cloudConfigured);
+    var text = '<strong>' + queued.length + ' patient' + (queued.length === 1 ? '' : 's') + '</strong> will get <code>' + esc(kind) + '</code> on WhatsApp. ' +
+      (cloud ? 'Approved template messages are sent through the WhatsApp Cloud API.' : 'Outbox mode: this marks the queued drafts as sent — open each WhatsApp draft from the clinic account so patients actually receive the message.') +
+      (sent ? ' ' + sent + ' already-sent message' + (sent === 1 ? '' : 's') + ' will not be sent again.' : '');
+    openConfirm('Send \u201C' + kindTitle(kind) + '\u201D now?', text, 'Send to ' + queued.length, function () { return sendCampaign(kind); });
+  }
+  function sendCampaign(kind) {
+    var g = findCampaign(kind); if (!g) return Promise.resolve();
+    var cloud = !!(state.campaign.wa && state.campaign.wa.cloudConfigured);
+    var queued = g.items.filter(function (n) { return n.status === 'queued'; });
+    var done = 0, failed = 0;
+    return queued.reduce(function (chain, n) {
+      return chain.then(function () {
+        var useCloud = cloud && n.recipient !== 'clinic' && n.wa_link;
+        return post('/api/admin/outbox/' + encodeURIComponent(n.id) + '/' + (useCloud ? 'send' : 'sent'), {}).then(function () {
+          done++;
+        }, function () { failed++; });
+      });
+    }, Promise.resolve()).then(function () {
+      closeModal();
+      var msg;
+      if (failed) msg = done + ' updated, ' + failed + ' failed. Please try again.';
+      else if (cloud) msg = done + ' WhatsApp message' + (done === 1 ? '' : 's') + ' sent.';
+      else msg = done + ' queued draft' + (done === 1 ? '' : 's') + ' marked as sent. Open WhatsApp to deliver them.';
+      showToast(msg, failed > 0);
+      loadOutbox();
+    });
+  }
+  function openCampaignDrafts(kind) {
+    var g = findCampaign(kind);
+    if (!g) return showToast('No messages found for this campaign.', true);
+    var title = kindTitle(kind);
+    var rows = g.items.slice().sort(byNewest).map(function (n) {
+      var who = n.recipient === 'clinic' ? 'Clinic alert' : (n.appt_name || 'Patient') + ' · ' + (n.appt_phone || n.recipient || '');
+      var actions = '';
+      if (n.status === 'queued') {
+        actions += linkButton(n.wa_link, 'Open WhatsApp', 'btn-ghost');
+        actions += '<button class="btn btn-sm btn-primary" type="button" data-action="mark-sent" data-id="' + esc(n.id) + '">Mark sent</button>';
+      }
+      return '<div class="adm-list-row"><div><strong>' + esc(who) + '</strong><small>' + esc(fmtStamp(n.created_at)) + '</small></div>' + statusChip(n.status) + actions + '</div>';
+    }).join('');
+    openModal(title + ' · messages', '<p class="adm-note">' + esc(kind) + ' · ' + g.items.length + ' message' + (g.items.length === 1 ? '' : 's') + '. ' + (state.campaign.wa && state.campaign.wa.cloudConfigured ? 'Cloud API sending is on for approved templates.' : 'Open each WhatsApp draft from the clinic account, then mark it sent.') + '</p><div class="adm-transcript">' + rows + '</div>', document.activeElement);
+    el.modal.setAttribute('data-drafts-kind', kind);
+  }
+
+  /* ---------- Patients / audit ---------- */
   function loadPatients() {
     var target = $('#ptBody'); busy(target, 'Loading patient records…');
     var q = $('#ptQ').value.trim();
     get('/api/admin/patients' + (q ? '?q=' + encodeURIComponent(q) : '')).then(function (d) {
-      target.innerHTML = (d.patients || []).length ? '<div class="adm-table-wrap"><table class="adm-table"><thead><tr><th>Patient</th><th>Mobile</th><th>Visits</th><th>Last updated</th><th></th></tr></thead><tbody>' + d.patients.map(function (p) {
-        return '<tr><td><strong>' + esc(p.name) + '</strong></td><td>' + esc(p.phone) + '</td><td>' + esc(p.visits || 0) + '</td><td>' + esc(fmtStamp(p.updated_at)) + '</td><td><button class="btn btn-sm btn-ghost" type="button" data-action="patient" data-id="' + esc(p.id) + '">Open</button></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<div class="adm-empty">No patient records found.</div>';
+      var list = d.patients || [];
+      target.innerHTML = list.length ? '<div class="mc-people-card">' + list.map(function (p) {
+        return '<div class="mc-people-row">' +
+          '<span class="mc-av ' + avatarClass(p.name || p.id) + '" aria-hidden="true">' + esc(initials(p.name)) + '</span>' +
+          '<div class="mc-people-main"><div class="mc-people-name">' + esc(p.name) + '</div><div class="mc-people-sub">' + esc(p.phone || '—') + '</div></div>' +
+          '<div class="mc-people-meta"><span class="mc-people-visits">' + esc(p.visits || 0) + ' visit' + (Number(p.visits || 0) === 1 ? '' : 's') + '</span><span>Updated ' + esc(fmtStamp(p.updated_at)) + '</span></div>' +
+          '<button class="btn btn-sm btn-ghost" type="button" data-action="patient" data-id="' + esc(p.id) + '">Open record</button>' +
+        '</div>';
+      }).join('') + '</div>' : '<div class="adm-empty">No patient records found.</div>';
     }).catch(function (e) { errorBox(target, e.message); });
   }
-
-  function loadOutbox() {
-    var target = $('#obBody'); busy(target, 'Loading WhatsApp outbox…');
-    get('/api/admin/outbox' + ($('#obStatus').value ? '?status=' + encodeURIComponent($('#obStatus').value) : '')).then(function (d) {
-      var cloud = !!(d.wa && d.wa.cloudConfigured);
-      $('#obMode').textContent = cloud ? 'WhatsApp Cloud API is configured. Only approved templates can be sent.' : 'Outbox mode: open a WhatsApp draft, send it from the clinic account, then mark it sent.';
-      $('#obMode').className = 'adm-banner ' + (cloud ? 'is-good' : 'is-warn');
-      target.innerHTML = (d.items || []).length ? d.items.map(function (n) {
-        var who = n.recipient === 'clinic' ? 'Clinic alert' : (n.appt_name || 'Patient') + ' · ' + (n.appt_phone || n.recipient);
-        var actions = '';
-        if (cloud && n.recipient !== 'clinic' && n.status !== 'sent' && n.status !== 'delivered' && n.status !== 'read') actions += '<button class="btn btn-sm btn-primary" type="button" data-action="send-notification" data-id="' + esc(n.id) + '">Send via Cloud</button>';
-        if (n.wa_link && n.status === 'queued') actions += linkButton(n.wa_link, 'Open WhatsApp');
-        if (n.status === 'queued') actions += '<button class="btn btn-sm btn-quiet" type="button" data-action="mark-sent" data-id="' + esc(n.id) + '">Mark sent</button>';
-        actions += '<button class="btn btn-sm btn-quiet" type="button" data-action="copy" data-text="' + esc(n.body || '') + '">Copy text</button>';
-        return '<article class="adm-card"><div class="adm-card-top"><div><p class="adm-eyebrow">' + esc(n.kind) + ' · ' + esc(fmtStamp(n.created_at)) + '</p><h2>' + esc(who) + '</h2></div><span class="adm-status st-' + esc(n.status) + '">' + esc(n.status) + '</span></div><p class="adm-message">' + esc(n.body || '') + '</p>' + (n.error ? '<p class="adm-error-text">' + esc(n.error) + '</p>' : '') + '<div class="adm-actions">' + actions + '</div></article>';
-      }).join('') : '<div class="adm-empty">No WhatsApp messages in this view.</div>';
-    }).catch(function (e) { errorBox(target, e.message); });
-  }
-
-  function loadChats() {
-    var target = $('#chBody'); busy(target, 'Loading conversations…');
-    get('/api/admin/conversations?limit=80').then(function (d) {
-      target.innerHTML = (d.conversations || []).length ? d.conversations.map(function (c) {
-        var s = {}; try { s = JSON.parse(c.state || '{}'); } catch (_) {}
-        var channel = s.channel === 'whatsapp' ? 'WhatsApp' : 'Website chat';
-        return '<article class="adm-card"><div class="adm-card-top"><div><p class="adm-eyebrow">' + esc(channel) + ' · ' + esc(fmtStamp(c.updated_at)) + '</p><h2>' + esc(s.name || s.phone || 'Website visitor') + '</h2></div><span class="adm-count">' + esc(c.msg_count || 0) + ' messages</span></div><p class="adm-card-note">' + esc(c.last_body || 'No messages') + '</p><div class="adm-actions"><button class="btn btn-sm btn-ghost" type="button" data-action="conversation" data-id="' + esc(c.id) + '">View transcript</button></div></article>';
-      }).join('') : '<div class="adm-empty">No chat conversations yet.</div>';
-    }).catch(function (e) { errorBox(target, e.message); });
-  }
-
   function loadAudit() {
     var target = $('#auBody'); busy(target, 'Loading audit log…');
     get('/api/admin/audit').then(function (d) {
@@ -609,16 +1547,25 @@
     }).catch(function (e) { errorBox(target, e.message); });
   }
 
+  /* ---------- Settings ---------- */
+  function renderHolidays(list) {
+    var target = $('#holidayList'); if (!target) return;
+    target.innerHTML = list.length ? list.map(function (h) {
+      return '<div class="adm-list-row"><div><strong>' + esc(fmtDate(h.date)) + '</strong><small>' + esc(h.reason || 'Holiday') + '</small></div><button class="btn btn-sm btn-quiet" type="button" data-action="remove-holiday" data-id="' + esc(h.date) + '">Remove</button></div>';
+    }).join('') : '<div class="adm-empty">No holidays added.</div>';
+  }
   function loadSettings() {
     var target = $('#stBody'); busy(target, 'Loading clinic settings…');
     get('/api/admin/settings').then(function (d) {
       var s = d.settings || {}, profile = d.profile || {}, selected = s.schedule_configured === '1' ? String(s.working_days || '').split(',') : [];
-      var days = DAY_NAMES.map(function (name, index) { return '<label class="adm-day"><input type="checkbox" name="workingDays" value="' + index + '"' + (selected.indexOf(String(index)) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>'; }).join('');
+      var days = DAY_NAMES.map(function (name, index) {
+        return '<label class="adm-day"><input type="checkbox" name="workingDays" value="' + index + '"' + (selected.indexOf(String(index)) >= 0 ? ' checked' : '') + '><span>' + name + '</span></label>';
+      }).join('');
       var html = '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Appointment calendar</p><h2>Clinic schedule</h2><p class="adm-note">OPD hours are ' + esc(fmtTime(s.opd_start || '18:00')) + ' to ' + esc(fmtTime(s.opd_end || '22:00')) + '. Choose the confirmed working days to activate public booking.</p></div><span class="adm-status ' + (s.schedule_configured === '1' ? 'st-confirmed' : 'st-new') + '">' + (s.schedule_configured === '1' ? 'Live slots on' : 'Setup required') + '</span></div>' +
         '<form id="admScheduleForm" class="adm-settings-form"><div class="adm-field-row"><label>OPD starts<input name="opd_start" type="time" value="' + esc(s.opd_start || '18:00') + '" required></label><label>OPD ends<input name="opd_end" type="time" value="' + esc(s.opd_end || '22:00') + '" required></label><label>Slot length<select name="slot_minutes"><option value="15"' + (s.slot_minutes === '15' ? ' selected' : '') + '>15 min</option><option value="20"' + (s.slot_minutes === '20' ? ' selected' : '') + '>20 min</option><option value="30"' + (s.slot_minutes === '30' ? ' selected' : '') + '>30 min</option><option value="45"' + (s.slot_minutes === '45' ? ' selected' : '') + '>45 min</option><option value="60"' + (s.slot_minutes === '60' ? ' selected' : '') + '>60 min</option></select></label></div><fieldset class="adm-day-grid"><legend>Working days <span>(select confirmed days)</span></legend>' + days + '</fieldset><div class="adm-field-row"><label>Bookings open up to (days)<input name="max_days_ahead" type="number" min="1" max="90" value="' + esc(s.max_days_ahead || '30') + '"></label><label>Minimum notice (minutes)<input name="lead_minutes" type="number" min="0" max="240" value="' + esc(s.lead_minutes || '30') + '"></label><label>Clinic alert<select name="notify_doctor"><option value="1"' + (s.notify_doctor !== '0' ? ' selected' : '') + '>Add alert to outbox</option><option value="0"' + (s.notify_doctor === '0' ? ' selected' : '') + '>Do not add alert</option></select></label></div><div class="adm-actions"><button class="btn btn-primary" type="submit">Save schedule</button><span class="adm-note">Working days must be selected before public booking is enabled.</span></div></form></section>';
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">WhatsApp automation</p><h2>Doctor appointment alerts</h2><p class="adm-note">Patient WhatsApp requests are saved in CRM as pending. After Meta setup, new requests can alert the doctor, who confirms them from the clinic desk.</p></div></div><form id="admDoctorWhatsAppForm" class="adm-settings-form"><div class="adm-field-row"><label>Doctor WhatsApp number<input name="doctor_whatsapp" type="tel" inputmode="tel" maxlength="16" value="' + esc(s.doctor_whatsapp || '') + '" placeholder="+91 84214 41704"></label><label>Meta template approval<select name="doctor_template_approved"><option value="0"' + (s.doctor_template_approved === '1' ? '' : ' selected') + '>Not approved yet</option><option value="1"' + (s.doctor_template_approved === '1' ? ' selected' : '') + '>Approved in Meta</option></select></label></div><p class="adm-note">The number is prefilled from your clinic contact. If it is also the WhatsApp Business sender, replace it with a separate doctor number. Only choose Approved in Meta after WhatsApp Manager approves the exact doctor_new_booking template. Cloud API token, phone number ID, app secret, verify token, public webhook and persistent production storage are still required for live inbound automation.</p><div class="adm-actions"><button class="btn btn-primary" type="submit">Save WhatsApp alert settings</button></div></form></section>';
       html += '<div class="adm-two-col"><section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Clinic closures</p><h2>Holidays</h2></div></div><form id="admHolidayForm" class="adm-inline-form"><label>Date<input name="date" type="date" required></label><label>Reason<input name="reason" maxlength="120" placeholder="Optional"></label><button class="btn btn-sm btn-primary">Add holiday</button></form><div id="holidayList" class="adm-stack"><div class="adm-empty">Loading holidays…</div></div></section>';
-      html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Daily availability</p><h2>Block a slot</h2></div></div><form id="admBlockForm" class="adm-inline-form"><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" required></label><label>Reason<input name="reason" maxlength="120" placeholder="Unavailable"></label><button class="btn btn-sm btn-primary">Block slot</button></form><p class="adm-note">Open the day in Overview after setup to see free and booked times.</p></section></div>';
+      html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Daily availability</p><h2>Block a slot</h2></div></div><form id="admBlockForm" class="adm-inline-form"><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" required></label><label>Reason<input name="reason" maxlength="120" placeholder="Unavailable"></label><button class="btn btn-sm btn-primary">Block slot</button></form><p class="adm-note">Open the day in Schedule after setup to see free and booked times.</p></section></div>';
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Sign-in security</p><h2>Change password</h2></div></div><form id="admPasswordForm" class="adm-settings-form"><div class="adm-field-row"><label>Current password<input name="current" type="password" autocomplete="current-password" required maxlength="200"></label><label>New password<input name="next" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label><label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label></div><p class="adm-note">Use at least 12 characters. Other signed-in sessions will be signed out.</p><div class="adm-actions"><button class="btn btn-primary">Update password</button></div></form></section>';
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Workflow automation</p><h2>n8n connection</h2><p class="adm-note">Connect a workflow you control. Delivery stays off until you save a webhook and enable it.</p></div><span class="adm-status ' + (s.n8n_enabled === '1' ? 'st-confirmed' : 'st-new') + '">' + (s.n8n_enabled === '1' ? 'Delivery enabled' : (s.n8n_webhook_url ? 'Paused' : 'Not configured')) + '</span></div>' +
         '<form id="admN8nForm" class="adm-settings-form"><label class="adm-full-field">n8n webhook URL<input name="webhookUrl" type="url" maxlength="500" value="' + esc(s.n8n_webhook_url || '') + '" placeholder="http://localhost:5678/webhook/..." autocomplete="url"></label><label class="adm-full-field">Webhook signing secret<input name="webhookSecret" type="password" maxlength="200" minlength="24" autocomplete="new-password" placeholder="' + (s.n8n_secret_set === '1' ? 'Saved — leave blank to keep it' : 'Optional, at least 24 characters') + '"></label><label class="adm-check"><input name="enabled" type="checkbox" value="1"' + (s.n8n_enabled === '1' ? ' checked' : '') + '> Send appointment details to this n8n workflow</label><div class="adm-actions"><button class="btn btn-primary" type="submit">Save n8n settings</button><button class="btn btn-ghost" type="button" data-action="n8n-test">Send test event</button></div></form></section>';
@@ -627,23 +1574,23 @@
         '<label class="adm-full-field">Qualifications<textarea name="qualifications" rows="3" maxlength="1200" placeholder="One verified qualification per line">' + esc(profile.qualifications || '') + '</textarea></label><label class="adm-full-field">Areas of focus<textarea name="focusAreas" rows="3" maxlength="700" placeholder="Verified clinical focus areas">' + esc(profile.focusAreas || '') + '</textarea></label><label class="adm-full-field">About the doctor<textarea name="bio" rows="4" maxlength="1800" placeholder="Her story, background and introduction">' + esc(profile.bio || '') + '</textarea></label><label class="adm-full-field">Care approach<textarea name="approach" rows="3" maxlength="1400" placeholder="How the doctor approaches patient care">' + esc(profile.approach || '') + '</textarea></label><label class="adm-full-field">Google Business Profile link<input type="url" name="googleProfileUrl" maxlength="500" value="' + esc(profile.googleProfileUrl || '') + '" placeholder="https://g.page/r/... or Google Maps link"></label>' +
         '<div class="adm-profile-photo"><img id="profilePhotoPreview" src="' + esc(profile.photo || 'public/images/dr-sejal-profile.webp') + '" alt="Doctor profile preview"><label>Replace doctor photo<input id="profilePhotoFile" type="file" accept="image/png,image/jpeg,image/webp"></label><span class="adm-note">PNG, JPG or WebP, up to 8 MB.</span></div><div class="adm-actions"><button class="btn btn-primary" type="submit">Save doctor profile</button></div></form></section>';
       target.innerHTML = profileHtml + html;
+      if (window.CSAdminWA) { try { window.CSAdminWA.mount(target, d); } catch (e) { console.error(e); } }
+      if (window.CSAdminContent) { try { window.CSAdminContent.mount(target, d); } catch (e) { console.error(e); } }
       get('/api/admin/holidays').then(function (h) { renderHolidays(h.holidays || []); }).catch(function () { renderHolidays([]); });
     }).catch(function (e) { errorBox(target, e.message); });
   }
 
-  function renderHolidays(list) {
-    var target = $('#holidayList'); if (!target) return;
-    target.innerHTML = list.length ? list.map(function (h) { return '<div class="adm-list-row"><div><strong>' + esc(fmtDate(h.date)) + '</strong><small>' + esc(h.reason || 'Holiday') + '</small></div><button class="btn btn-sm btn-quiet" type="button" data-action="remove-holiday" data-id="' + esc(h.date) + '">Remove</button></div>'; }).join('') : '<div class="adm-empty">No holidays added.</div>';
-  }
-  function renderTranscript(sessionId, msgs) {
-    openModal('Conversation transcript', '<p class="adm-note">Session ' + esc(sessionId) + '</p><div class="adm-transcript">' + (msgs || []).map(function (m) { return '<article class="adm-bubble is-' + esc(m.role) + '"><small>' + esc(m.role === 'user' ? 'Visitor' : 'Assistant') + ' · ' + esc(fmtStamp(m.created_at)) + '</small><p>' + esc(m.body) + '</p></article>'; }).join('') + '</div>');
-  }
+  /* ---------- Patient / appointment modals ---------- */
   function openPatient(id, opener) {
     if (!id) return showToast('No patient record is attached to this request.', true);
     get('/api/admin/patients/' + encodeURIComponent(id)).then(function (d) {
       var p = d.patient || {};
-      var history = (d.appointments || []).length ? d.appointments.map(function (a) { return '<div class="adm-list-row"><div><strong>' + esc(a.ref) + ' · ' + esc(fmtDate(a.date) + ' · ' + fmtTime(a.time)) + '</strong><small>' + esc(a.concern) + '</small></div>' + statusChip(a.status) + '</div>'; }).join('') : '<div class="adm-empty">No appointment history.</div>';
-      var sittings = (d.sittings || []).length ? d.sittings.map(function (x) { return '<div class="adm-list-row"><div><strong>' + esc(fmtDate(x.sitting_date)) + '</strong><small>' + esc(x.notes || 'Clinic visit') + '</small></div></div>'; }).join('') : '<div class="adm-empty">No sitting records.</div>';
+      var history = (d.appointments || []).length ? d.appointments.map(function (a) {
+        return '<div class="adm-list-row"><div><strong>#' + esc(a.ref || a.id) + ' · ' + esc(fmtDate(a.date) + ' · ' + fmtTime(a.time)) + '</strong><small>' + esc(concernLabel(a.concern)) + '</small></div>' + statusChip(a.status) + '</div>';
+      }).join('') : '<div class="adm-empty">No appointment history.</div>';
+      var sittings = (d.sittings || []).length ? d.sittings.map(function (x) {
+        return '<div class="adm-list-row"><div><strong>' + esc(fmtDate(x.sitting_date)) + '</strong><small>' + esc(x.notes || 'Clinic visit') + '</small></div></div>';
+      }).join('') : '<div class="adm-empty">No sitting records.</div>';
       openModal('Patient record', '<div class="adm-patient-summary"><div><small>Patient</small><strong>' + esc(p.name) + '</strong></div><div><small>Mobile</small><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + '</a></div><div><small>Visits</small><strong>' + esc(p.visits || 0) + '</strong></div><div><small>Added</small><strong>' + esc(fmtStamp(p.created_at)) + '</strong></div></div><h3>Appointments</h3>' + history + '<h3>Sittings</h3>' + sittings, opener);
     }).catch(function (e) { showToast(e.message, true); });
   }
@@ -651,7 +1598,7 @@
     get('/api/admin/appointments/' + encodeURIComponent(id)).then(function (d) {
       var a = d.appointment || {};
       var flexible = a.request_type === 'availability';
-      var options = ['new', 'confirmed', 'visited', 'follow_up', 'closed', 'cancelled', 'no_show'].map(function (s) {
+      var options = ['new', 'confirmed', 'in_consult', 'visited', 'follow_up', 'closed', 'cancelled', 'no_show'].map(function (s) {
         var selected = flexible ? s === 'confirmed' : a.status === s;
         return '<option value="' + s + '"' + (selected ? ' selected' : '') + '>' + esc(statusText(s)) + '</option>';
       }).join('');
@@ -661,7 +1608,11 @@
       var availabilityNote = a.availability
         ? '<div class="adm-banner ' + (flexible ? 'is-warn' : 'is-good') + '" style="margin:0"><strong>Patient availability:</strong> ' + esc(a.availability) + (flexible ? '<br>Choose an open date and free slot below.' : '') + '</div>'
         : '';
-      var html = '<form id="admAppointmentForm" data-id="' + esc(a.id) + '"><div class="adm-patient-summary"><div><small>Patient</small><strong>' + esc(a.name) + '</strong></div><div><small>Mobile</small><a href="tel:' + esc(a.phone) + '">' + esc(a.phone) + '</a></div><div><small>Reference</small><strong>' + esc(a.ref) + '</strong></div><div><small>Concern</small><strong>' + esc(concernLabel(a.concern)) + '</strong></div></div>' + availabilityNote + '<div class="adm-field-row" style="margin-top:10px"><label>Date<input name="date" type="date" value="' + esc(a.date) + '"' + (flexible ? ' data-request-date' : '') + ' required></label><label>' + (flexible ? 'Free slot' : 'Time') + timeField + '</label><label>Status<select name="status">' + options + '</select></label></div><label class="adm-full-field">Clinic notes<textarea name="notes" rows="4" maxlength="1000">' + esc(a.notes || '') + '</textarea></label><label class="adm-check" style="margin-top:8px"><input type="checkbox" name="recordSitting" value="1"> Add a sitting record when marking visited</label><div class="adm-actions"><button class="btn btn-primary" type="submit">' + (flexible ? 'Book and confirm' : 'Save appointment') + '</button><button class="btn btn-ghost" type="button" data-action="patient" data-id="' + esc(a.patient_id) + '">Patient history</button></div></form><h3>Notifications</h3>' + ((d.notifications || []).length ? d.notifications.map(function (n) { return '<div class="adm-list-row"><div><strong>' + esc(n.kind) + '</strong><small>' + esc(fmtStamp(n.created_at)) + '</small></div><span class="adm-status st-' + esc(n.status) + '">' + esc(n.status) + '</span></div>'; }).join('') : '<div class="adm-empty">No notifications yet.</div>');
+      var html = '<form id="admAppointmentForm" data-id="' + esc(a.id) + '"><div class="adm-patient-summary"><div><small>Patient</small><strong>' + esc(a.name) + '</strong></div><div><small>Mobile</small><a href="tel:' + esc(a.phone) + '">' + esc(a.phone) + '</a></div><div><small>Reference</small><strong>#' + esc(a.ref) + '</strong></div><div><small>Concern</small><strong>' + esc(concernLabel(a.concern)) + '</strong></div></div>' + availabilityNote +
+        '<div class="adm-field-row" style="margin-top:10px"><label>Date<input name="date" type="date" value="' + esc(a.date) + '"' + (flexible ? ' data-request-date' : '') + ' required></label><label>' + (flexible ? 'Free slot' : 'Time') + timeField + '</label><label>Status<select name="status">' + options + '</select></label></div><label class="adm-full-field">Clinic notes<textarea name="notes" rows="4" maxlength="1000">' + esc(a.notes || '') + '</textarea></label><label class="adm-check" style="margin-top:8px"><input type="checkbox" name="recordSitting" value="1"> Add a sitting record when marking visited</label><div class="adm-actions"><button class="btn btn-primary" type="submit">' + (flexible ? 'Book and confirm' : 'Save appointment') + '</button><button class="btn btn-ghost" type="button" data-action="patient" data-id="' + esc(a.patient_id) + '">Patient history</button></div></form>' +
+        '<h3>Notifications</h3>' + ((d.notifications || []).length ? d.notifications.map(function (n) {
+          return '<div class="adm-list-row"><div><strong>' + esc(kindTitle(n.kind || n.template)) + '</strong><small>' + esc(fmtStamp(n.created_at)) + '</small></div>' + statusChip(n.status) + '</div>';
+        }).join('') : '<div class="adm-empty">No notifications yet.</div>');
       openModal('Appointment details', html, opener);
       if (flexible) loadRequestBookingSlots(a.date);
     }).catch(function (e) { showToast(e.message, true); });
@@ -670,12 +1621,15 @@
     var select = $('[data-request-time]'); if (!select) return;
     select.innerHTML = '<option value="">Loading free slots…</option>';
     get('/api/admin/schedule?date=' + encodeURIComponent(date)).then(function (d) {
-      var rows = (d.schedule && d.schedule.slots || []).filter(function (s) { return s.state === 'free'; });
-      select.innerHTML = '<option value="">' + (rows.length ? 'Choose a free time' : 'No free slots on this date') + '</option>' + rows.map(function (s) { return '<option value="' + esc(s.time) + '">' + esc(s.label) + '</option>'; }).join('');
+      var rows = ((d.schedule && d.schedule.slots) || []).filter(function (s) { return s.state === 'free'; });
+      select.innerHTML = '<option value="">' + (rows.length ? 'Choose a free time' : 'No free slots on this date') + '</option>' + rows.map(function (s) {
+        return '<option value="' + esc(s.time) + '">' + esc(s.label) + '</option>';
+      }).join('');
     }).catch(function (e) { select.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
   function openNewBooking(opener) {
-    var today = new Date(); var date = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    var date = todayIso();
+    if (state.preview && !previewSchedule(date).slots.some(function (s) { return s.state === 'free'; })) date = addDaysIso(date, 1);
     openModal('New clinic booking', '<form id="admNewBookingForm"><div class="adm-field-row"><label>Patient name<input name="name" required minlength="2" maxlength="80"></label><label>Mobile number<input name="phone" inputmode="tel" required maxlength="20" placeholder="10-digit mobile"></label><label>Concern<select name="concern"><option value="hair">Hair concern</option><option value="prp">PRP enquiry</option><option value="other">Something else</option></select></label></div><div class="adm-field-row" style="margin-top:10px"><label>Date<input name="date" data-new-date type="date" value="' + esc(date) + '" required></label><label>Available slot<select name="time" data-new-time required><option value="">Loading slots…</option></select></label><label>Request notes<input name="notes" maxlength="500"></label></div><label class="adm-check" style="margin-top:10px"><input type="checkbox" name="consent" value="1" required> Patient agreed to be contacted about this appointment request</label><label class="adm-check"><input type="checkbox" name="confirm" value="1"> Confirm this booking now and queue/send patient notification</label><div class="adm-actions"><button class="btn btn-primary" type="submit">Create booking</button></div></form>', opener);
     loadNewBookingSlots(date);
   }
@@ -683,14 +1637,67 @@
     var select = $('[data-new-time]'); if (!select) return;
     select.innerHTML = '<option value="">Loading slots…</option>';
     get('/api/admin/schedule?date=' + encodeURIComponent(date)).then(function (d) {
-      var rows = (d.schedule && d.schedule.slots || []).filter(function (s) { return s.state === 'free'; });
-      select.innerHTML = '<option value="">' + (rows.length ? 'Choose a time' : 'No available slots') + '</option>' + rows.map(function (s) { return '<option value="' + esc(s.time) + '">' + esc(s.label) + '</option>'; }).join('');
+      var rows = ((d.schedule && d.schedule.slots) || []).filter(function (s) { return s.state === 'free'; });
+      select.innerHTML = '<option value="">' + (rows.length ? 'Choose a time' : 'No available slots') + '</option>' + rows.map(function (s) {
+        return '<option value="' + esc(s.time) + '">' + esc(s.label) + '</option>';
+      }).join('');
     }).catch(function (e) { select.innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
   }
 
-  /* Global Click Delegation */
+  /* ---------- Actions (click delegation) ---------- */
+  function setFlow(next, id, button) {
+    if (button) button.disabled = true;
+    patch('/api/admin/appointments/' + encodeURIComponent(id), { status: next }).then(function () {
+      var msg = next === 'confirmed' ? 'Checked in — patient moved to the waiting room.'
+        : next === 'in_consult' ? 'Patient called in — now in consult.'
+        : next === 'visited' ? 'Visit finished — marked as seen.' : 'Appointment updated.';
+      showToast(msg);
+      if (state.tab === 'overview') loadOverview(); else loadTab(state.tab);
+    }).catch(function (e) { showToast(e.message, true); if (button) button.disabled = false; });
+  }
+  function markSent(id, button) {
+    if (button) button.disabled = true;
+    var cloud = !!(state.campaign.wa && state.campaign.wa.cloudConfigured);
+    post('/api/admin/outbox/' + encodeURIComponent(id) + (cloud ? '/send' : '/sent'), {}).then(function () {
+      showToast(cloud ? 'WhatsApp message sent.' : 'Notification marked as sent.');
+      var kind = el.modal.getAttribute('data-drafts-kind');
+      loadOutbox();
+      if (kind && !el.modal.hidden) {
+        var g = findCampaign(kind);
+        if (g) openCampaignDrafts(kind); else closeModal();
+      }
+    }).catch(function (e) { showToast(e.message, true); if (button) button.disabled = false; });
+  }
+  function toggleFilterTab(key) {
+    state.inbox.filter = key;
+    $$('.mc-conv-tab').forEach(function (b) {
+      var on = b.getAttribute('data-ch-filter') === key;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    renderConvList();
+  }
+  function applyChip(chip) {
+    var input = $('[data-ch-input]'); if (!input) return;
+    input.value = chip.getAttribute('data-chip') || '';
+    input.classList.add('is-ready');
+    var send = $('.mc-send-btn'); if (send) send.classList.add('is-ready');
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
+  }
+  function refreshSendState() {
+    var input = $('[data-ch-input]'); if (!input) return;
+    var send = $('.mc-send-btn'); if (!send) return;
+    var ready = !!input.value.trim();
+    send.classList.toggle('is-ready', ready);
+    input.classList.toggle('is-ready', ready);
+  }
+
   document.addEventListener('click', function (event) {
-    var diaryJump = event.target.closest('[data-goto-diary]');
+    var t = event.target;
+    playGesture(event);
+
+    var diaryJump = t.closest('[data-goto-diary]');
     if (diaryJump) {
       event.preventDefault();
       state.scrollToDiary = true;
@@ -698,63 +1705,145 @@
         state.scrollToDiary = false;
         closeMobileSidebar();
         $('#mcDiaryPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else selectTab('overview');
+      return;
+    }
+    var close = t.closest('[data-modal-close]');
+    if (close) { closeModal(); return; }
+    var tabEl = t.closest('[data-tab], [data-tab-link]');
+    if (tabEl) { event.preventDefault(); selectTab(tabEl.getAttribute('data-tab') || tabEl.getAttribute('data-tab-link')); return; }
+    var goto = t.closest('[data-goto]');
+    if (goto) { event.preventDefault(); selectTab(goto.getAttribute('data-goto')); return; }
+
+    var chFilter = t.closest('[data-ch-filter]');
+    if (chFilter) { toggleFilterTab(chFilter.getAttribute('data-ch-filter')); return; }
+    var chip = t.closest('[data-chip]');
+    if (chip) { applyChip(chip); return; }
+
+    var obTab = t.closest('[data-ob-tab]');
+    if (obTab) {
+      state.campaign.tab = obTab.getAttribute('data-ob-tab') === 'templates' ? 'templates' : 'broadcasts';
+      renderOutboxTabs();
+      renderOutboxBody();
+      return;
+    }
+    var calNav = t.closest('[data-cal-nav]');
+    if (calNav) {
+      ensureSchState();
+      var dir = Number(calNav.getAttribute('data-cal-nav')) || 0;
+      if (state.sch.view === 'day') {
+        state.sch.selectedDate = addDaysIso(state.sch.selectedDate, dir);
+        state.sch.weekStart = startOfWeekIso(state.sch.selectedDate);
       } else {
-        selectTab('overview');
+        state.sch.weekStart = addDaysIso(state.sch.weekStart, dir * 7);
+        state.sch.selectedDate = state.sch.weekStart;
       }
+      renderSchedule();
       return;
     }
-    var seg = event.target.closest('[data-ov-filter]');
-    if (seg) {
-      state.ovFilter = seg.getAttribute('data-ov-filter');
-      if (state.lastOverview) renderOverview(state.lastOverview);
+    var calToday = t.closest('[data-cal-today]');
+    if (calToday) {
+      state.sch.selectedDate = todayIso();
+      state.sch.weekStart = startOfWeekIso(todayIso());
+      renderSchedule();
       return;
     }
-    var tab = event.target.closest('[data-tab], [data-tab-link]');
-    if (tab) { event.preventDefault(); selectTab(tab.getAttribute('data-tab') || tab.getAttribute('data-tab-link')); return; }
-    var close = event.target.closest('[data-modal-close]'); if (close) { closeModal(); return; }
-    var go = event.target.closest('[data-goto]'); if (go) { selectTab(go.getAttribute('data-goto')); return; }
-    var button = event.target.closest('[data-action]'); if (!button) return;
-    var action = button.getAttribute('data-action'), id = button.getAttribute('data-id');
-    if (action === 'appointment') openAppointment(id, button);
-    else if (action === 'patient') openPatient(id, button);
-    else if (action === 'conversation') get('/api/admin/conversations/' + encodeURIComponent(id)).then(function (d) { renderTranscript(d.sessionId, d.messages); }).catch(function (e) { showToast(e.message, true); });
+    var calView = t.closest('[data-cal-view]');
+    if (calView) {
+      ensureSchState();
+      var v = calView.getAttribute('data-cal-view') === 'day' ? 'day' : 'week';
+      if (v === 'day') state.sch.selectedDate = state.sch.weekStart <= todayIso() && todayIso() <= addDaysIso(state.sch.weekStart, 5) ? todayIso() : state.sch.selectedDate;
+      state.sch.view = v;
+      renderSchedule();
+      return;
+    }
+    var calDay = t.closest('[data-cal-day]');
+    if (calDay) {
+      state.sch.selectedDate = calDay.getAttribute('data-cal-day');
+      state.sch.view = 'day';
+      renderSchedule();
+      return;
+    }
+
+    var btn = t.closest('[data-action]');
+    if (!btn) return;
+    var action = btn.getAttribute('data-action');
+    var id = btn.getAttribute('data-id');
+    if (action === 'appointment') { openAppointment(id, btn); }
+    else if (action === 'patient') { openPatient(id, btn); }
+    else if (action === 'flow') { setFlow(btn.getAttribute('data-next') || 'confirmed', id, btn); }
+    else if (action === 'conversation-open') { openConversation(id); }
+    else if (action === 'conversation-close') { state.inbox.selected = null; renderConvList(); renderChatPanel(); }
+    else if (action === 'conversation') {
+      get('/api/admin/conversations/' + encodeURIComponent(id)).then(function (d) { renderTranscript(d.sessionId || id, d.messages || []); }).catch(function (e) { showToast(e.message, true); });
+    }
+    else if (action === 'chat-send') {
+      if (btn.classList.contains('is-sending')) return;
+      sendChat(btn);
+    }
+    else if (action === 'chat-attach') { showToast('Attachments are shared from the clinic WhatsApp account.'); }
     else if (action === 'confirm') {
-      button.disabled = true;
-      patch('/api/admin/appointments/' + encodeURIComponent(id), { status: 'confirmed' }).then(function () { showToast('Appointment confirmed.'); loadTab(state.tab); }).catch(function (e) { showToast(e.message, true); button.disabled = false; });
-    } else if (action === 'send-notification' || action === 'mark-sent') {
-      button.disabled = true;
-      post('/api/admin/outbox/' + encodeURIComponent(id) + '/' + (action === 'send-notification' ? 'send' : 'sent')).then(function () { showToast(action === 'send-notification' ? 'WhatsApp message sent.' : 'Notification marked as sent.'); loadOutbox(); }).catch(function (e) { showToast(e.message, true); button.disabled = false; });
-    } else if (action === 'remove-holiday') {
-      del('/api/admin/holidays/' + encodeURIComponent(id)).then(function (d) { renderHolidays(d.holidays || []); showToast('Holiday removed.'); }).catch(function (e) { showToast(e.message, true); });
-    } else if (action === 'n8n-test') {
-      button.disabled = true;
-      post('/api/admin/integrations/n8n/test', {}).then(function () { showToast('Test event accepted by n8n.'); }).catch(function (e) { showToast(e.message, true); }).finally(function () { button.disabled = false; });
-    } else if (action === 'copy') {
-      clipboard(button.getAttribute('data-text') || '').then(function () { showToast('Message copied.'); }).catch(function (e) { showToast(e.message, true); });
+      btn.disabled = true;
+      patch('/api/admin/appointments/' + encodeURIComponent(id), { status: 'confirmed' }).then(function () {
+        showToast('Appointment confirmed.'); loadTab(state.tab);
+      }).catch(function (e) { showToast(e.message, true); btn.disabled = false; });
+    }
+    else if (action === 'campaign-send') { openCampaignSend(btn.getAttribute('data-kind')); }
+    else if (action === 'campaign-drafts') { openCampaignDrafts(btn.getAttribute('data-kind')); }
+    else if (action === 'mark-sent' || action === 'send-notification') { markSent(id, btn); }
+    else if (action === 'confirm-ok') {
+      if (typeof state.confirmFn === 'function' && !btn.disabled) {
+        btn.disabled = true;
+        var orig = btn.textContent;
+        btn.textContent = 'Working…';
+        Promise.resolve().then(state.confirmFn).catch(function (e) {
+          showToast((e && e.message) || 'Something went wrong.', true);
+          btn.disabled = false; btn.textContent = orig;
+        });
+      }
+    }
+    else if (action === 'copy') {
+      clipboard(btn.getAttribute('data-text') || '').then(function () { showToast('Message copied.'); }).catch(function (e) { showToast(e.message, true); });
+    }
+    else if (action === 'remove-holiday') {
+      del('/api/admin/holidays/' + encodeURIComponent(id)).then(function (d) {
+        state.sch.holidays = d.holidays || []; state.sch.holidaysLoaded = true;
+        renderHolidays(state.sch.holidays); showToast('Holiday removed.');
+      }).catch(function (e) { showToast(e.message, true); });
+    }
+    else if (action === 'n8n-test') {
+      btn.disabled = true;
+      post('/api/admin/integrations/n8n/test', {}).then(function () { showToast('Test event accepted by n8n.'); }).catch(function (e) { showToast(e.message, true); }).then(function () { btn.disabled = false; });
     }
   });
 
-  /* Form Submit Delegation */
+  /* ---------- Form submissions ---------- */
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (form === el.loginForm) {
-      event.preventDefault(); el.loginErr.hidden = true; el.loginOffline.hidden = true; el.loginBtn.disabled = true;
+      event.preventDefault();
+      el.loginErr.hidden = true; el.loginOffline.hidden = true; el.loginBtn.disabled = true;
+      if (state.preview) {
+        form.reset();
+        showShell({ username: 'dr.sejal', name: 'Dr. Sejal More' }, { cloudConfigured: false });
+        el.loginBtn.disabled = false;
+        return;
+      }
       post('/api/admin/login', { username: val(form, 'username'), password: val(form, 'password') }).then(function (d) {
-        form.reset(); showShell(d.staff, {});
-        return get('/api/admin/me').then(function (me) {
-          state.wa = me.wa || {};
-          if (el.waBadge) el.waBadge.textContent = state.wa.cloudConfigured ? 'WhatsApp Cloud' : 'WhatsApp outbox';
-        });
+        form.reset();
+        return get('/api/admin/me').then(function (me) { showShell((me && me.staff) || d.staff, (me && me.wa) || {}); });
       }).catch(function (e) {
         if (e instanceof TypeError || /fetch/i.test(e.message)) el.loginOffline.hidden = false;
         else { el.loginErr.textContent = e.message; el.loginErr.hidden = false; }
-      }).finally(function () { el.loginBtn.disabled = false; });
+      }).then(function () { el.loginBtn.disabled = false; });
       return;
     }
     if (form.id === 'mcTopSearch') {
       event.preventDefault();
       var q = ($('#mcSearchInput') && $('#mcSearchInput').value.trim()) || '';
       if ($('#rqQ')) $('#rqQ').value = q;
+      if ($('#rqStatus')) $('#rqStatus').value = '';
+      if ($('#rqDate')) $('#rqDate').value = '';
       selectTab('requests');
       return;
     }
@@ -762,26 +1851,33 @@
     if (form.id === 'ptFilters') { event.preventDefault(); loadPatients(); return; }
     if (form.id === 'admProfileForm') {
       event.preventDefault();
+      if (state.preview) { showToast('Sample preview — profile edits are not saved.'); return; }
       var profileBody = { name: val(form, 'name'), degree: val(form, 'degree'), specialization: val(form, 'specialization'), experience: val(form, 'experience'), qualifications: val(form, 'qualifications'), focusAreas: val(form, 'focusAreas'), bio: val(form, 'bio'), approach: val(form, 'approach'), googleProfileUrl: val(form, 'googleProfileUrl') };
       put('/api/admin/profile', profileBody).then(function () { showToast('Doctor profile saved.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admScheduleForm') {
       event.preventDefault();
+      if (state.preview) { showToast('Sample preview — schedule edits are not saved.'); return; }
       var days = $$('input[name="workingDays"]:checked', form).map(function (x) { return x.value; }).sort().join(',');
       if (!days) return showToast('Select at least one confirmed working day.', true);
       var body = { opd_start: val(form, 'opd_start'), opd_end: val(form, 'opd_end'), slot_minutes: val(form, 'slot_minutes'), working_days: days, max_days_ahead: val(form, 'max_days_ahead'), lead_minutes: val(form, 'lead_minutes'), notify_doctor: val(form, 'notify_doctor') };
-      put('/api/admin/settings', body).then(function () { showToast('Clinic schedule saved.'); if (el.scheduleWarn) el.scheduleWarn.hidden = true; loadSettings(); }).catch(function (e) { showToast(e.message, true); });
+      put('/api/admin/settings', body).then(function () {
+        showToast('Clinic schedule saved.'); state.sch.settings = null;
+        if (el.scheduleWarn) el.scheduleWarn.hidden = true;
+        loadSettings();
+      }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admDoctorWhatsAppForm') {
       event.preventDefault();
-      var doctorWaBody = { doctor_whatsapp: val(form, 'doctor_whatsapp').trim(), doctor_template_approved: val(form, 'doctor_template_approved') };
-      put('/api/admin/settings', doctorWaBody).then(function () { showToast('Doctor WhatsApp alert settings saved.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
+      if (state.preview) { showToast('Sample preview — WhatsApp alert settings are not saved.'); return; }
+      put('/api/admin/settings', { doctor_whatsapp: val(form, 'doctor_whatsapp').trim(), doctor_template_approved: val(form, 'doctor_template_approved') }).then(function () { showToast('Doctor WhatsApp alert settings saved.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admN8nForm') {
       event.preventDefault();
+      if (state.preview) { showToast('Sample preview — n8n settings are not saved.'); return; }
       var n8nBody = { n8n_webhook_url: val(form, 'webhookUrl').trim(), n8n_enabled: $('input[name="enabled"]', form).checked ? '1' : '0' };
       var n8nSecret = val(form, 'webhookSecret');
       if (n8nSecret) n8nBody.n8n_webhook_secret = n8nSecret;
@@ -789,57 +1885,96 @@
       return;
     }
     if (form.id === 'admHolidayForm') {
-      event.preventDefault(); post('/api/admin/holidays', { date: val(form, 'date'), reason: val(form, 'reason') }).then(function (d) { form.reset(); renderHolidays(d.holidays || []); showToast('Holiday added.'); }).catch(function (e) { showToast(e.message, true); });
+      event.preventDefault();
+      if (state.preview) { showToast('Sample preview — holidays are not saved.'); return; }
+      post('/api/admin/holidays', { date: val(form, 'date'), reason: val(form, 'reason') }).then(function (d) {
+        form.reset(); state.sch.holidays = d.holidays || []; state.sch.holidaysLoaded = true;
+        renderHolidays(state.sch.holidays); showToast('Holiday added.');
+      }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admBlockForm') {
-      event.preventDefault(); post('/api/admin/slots/block', { date: val(form, 'date'), time: val(form, 'time'), reason: val(form, 'reason') }).then(function () { form.reset(); showToast('Slot blocked.'); }).catch(function (e) { showToast(e.message, true); });
+      event.preventDefault();
+      if (state.preview) { showToast('Sample preview — blocking slots is disabled here.'); return; }
+      post('/api/admin/slots/block', { date: val(form, 'date'), time: val(form, 'time'), reason: val(form, 'reason') }).then(function () { form.reset(); showToast('Slot blocked.'); }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admPasswordForm') {
-      event.preventDefault(); var next = val(form, 'next');
+      event.preventDefault();
+      if (state.preview) { showToast('Sample preview — password changes are disabled here.'); return; }
+      var next = val(form, 'next');
       if (next !== val(form, 'confirm')) return showToast('The new passwords do not match.', true);
       post('/api/admin/password', { current: val(form, 'current'), next: next }).then(function () { form.reset(); showToast('Password updated.'); }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admAppointmentForm') {
-      event.preventDefault(); var id = form.getAttribute('data-id');
-      var body = { date: val(form, 'date'), time: val(form, 'time'), status: val(form, 'status'), notes: val(form, 'notes'), recordSitting: !!$('input[name="recordSitting"]', form).checked };
-      patch('/api/admin/appointments/' + encodeURIComponent(id), body).then(function () { closeModal(); showToast('Appointment updated.'); loadTab(state.tab); }).catch(function (e) { showToast(e.message, true); });
+      event.preventDefault();
+      var aid = form.getAttribute('data-id');
+      var abody = { date: val(form, 'date'), time: val(form, 'time'), status: val(form, 'status'), notes: val(form, 'notes'), recordSitting: !!$('input[name="recordSitting"]', form) && $('input[name="recordSitting"]', form).checked };
+      if (abody.status === 'confirmed' && form.querySelector('[data-request-time]')) abody.status = 'confirmed';
+      patch('/api/admin/appointments/' + encodeURIComponent(aid), abody).then(function () {
+        closeModal(); showToast('Appointment updated.'); loadTab(state.tab);
+      }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admNewBookingForm') {
-      event.preventDefault(); var data = { name: val(form, 'name'), phone: val(form, 'phone'), concern: val(form, 'concern'), date: val(form, 'date'), time: val(form, 'time'), notes: val(form, 'notes'), consent: !!$('input[name="consent"]', form).checked, confirm: !!$('input[name="confirm"]', form).checked };
-      post('/api/admin/appointments', data).then(function () { closeModal(); showToast(data.confirm ? 'Booking created and confirmed.' : 'Booking request created.'); loadTab(state.tab); }).catch(function (e) { showToast(e.message, true); });
+      event.preventDefault();
+      var data = { name: val(form, 'name'), phone: val(form, 'phone'), concern: val(form, 'concern'), date: val(form, 'date'), time: val(form, 'time'), notes: val(form, 'notes'), consent: !!$('input[name="consent"]', form) && $('input[name="consent"]', form).checked, confirm: !!$('input[name="confirm"]', form) && $('input[name="confirm"]', form).checked };
+      post('/api/admin/appointments', data).then(function () {
+        closeModal(); showToast(state.preview ? 'Sample booking created in this preview only.' : (data.confirm ? 'Booking created and confirmed.' : 'Booking request created.'));
+        loadTab(state.tab);
+      }).catch(function (e) { showToast(e.message, true); });
     }
   });
 
+  /* ---------- Change / input / keydown ---------- */
   document.addEventListener('change', function (event) {
-    if (event.target.matches('#profilePhotoFile')) {
-      var file = event.target.files && event.target.files[0];
+    var t = event.target;
+    if (t.matches('#profilePhotoFile')) {
+      var file = t.files && t.files[0];
       if (!file) return;
-      if (file.size > 8 * 1024 * 1024 || ['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) < 0) { event.target.value = ''; return showToast('Choose a PNG, JPG or WebP photo up to 8 MB.', true); }
+      if (state.preview) { t.value = ''; return showToast('Sample preview — photo uploads are disabled here.'); }
+      if (file.size > 8 * 1024 * 1024 || ['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) < 0) { t.value = ''; return showToast('Choose a PNG, JPG or WebP photo up to 8 MB.', true); }
       fetch('/api/admin/profile/photo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type, 'X-CSRF': '1' }, body: file }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (data) { if (!r.ok) throw new Error(data.message || 'Photo upload failed.'); return data; });
-      }).then(function (data) { var preview = $('#profilePhotoPreview'); if (preview && data.profile) preview.src = data.profile.photo; showToast('Doctor photo updated.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
+      }).then(function (data) {
+        var preview = $('#profilePhotoPreview'); if (preview && data.profile) preview.src = data.profile.photo;
+        showToast('Doctor photo updated.'); loadSettings();
+      }).catch(function (e) { showToast(e.message, true); });
       return;
     }
-    if (event.target.matches('[data-new-date]')) loadNewBookingSlots(event.target.value);
-    else if (event.target.matches('[data-request-date]')) loadRequestBookingSlots(event.target.value);
+    if (t.matches('[data-new-date]')) loadNewBookingSlots(t.value);
+    else if (t.matches('[data-request-date]')) loadRequestBookingSlots(t.value);
+    else if (t.matches('[data-sch-cancelled]')) { state.sch.showCancelled = t.checked; renderSchedule(); }
   });
-
+  document.addEventListener('input', function (event) {
+    var t = event.target;
+    if (t.matches('[data-ch-input]')) { refreshSendState(); return; }
+    if (t.matches('[data-ch-search]')) { state.inbox.search = t.value; renderConvList(); return; }
+  });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !el.modal.hidden) { closeModal(); return; }
-    if (event.key === 'Tab' && !el.modal.hidden) {
-      var focusables = $$('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]', el.modalCard).filter(function (x) { return !x.hidden; });
+    var t = event.target;
+    if (event.key === 'Escape') {
+      if (el.modal && !el.modal.hidden) { closeModal(); return; }
+      if (el.shell && el.shell.classList.contains('is-mobile-open')) { closeMobileSidebar(); return; }
+    }
+    if (event.key === 'Tab' && el.modal && !el.modal.hidden) {
+      var focusables = $$('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]', el.modalCard).filter(function (x) { return !x.hidden && x.offsetParent !== null; });
       if (!focusables.length) return;
       var first = focusables[0], last = focusables[focusables.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
+    if ((event.key === 'Enter' || event.key === ' ') && t.matches && t.matches('.mc-flow-item')) {
+      event.preventDefault(); t.click(); return;
+    }
+    if (event.key === 'Enter' && t.matches && t.matches('[data-ch-input]')) {
+      event.preventDefault();
+      var send = $('.mc-send-btn'); if (send) send.click();
+    }
   });
 
-  /* Chrome Controls */
+  /* ---------- Chrome controls & boot ---------- */
   var menuBtn = $('#mcMenuBtn');
   if (menuBtn) menuBtn.addEventListener('click', function () {
     if (window.innerWidth <= 960) {
@@ -849,48 +1984,70 @@
       el.shell.classList.toggle('is-collapsed');
     }
   });
-  var sideClose = $('#mcSideClose');
-  if (sideClose) sideClose.addEventListener('click', closeMobileSidebar);
   if (el.backdrop) el.backdrop.addEventListener('click', closeMobileSidebar);
 
   var themeBtn = $('#mcThemeBtn');
-  if (themeBtn) {
-    if (localStorage.getItem('cs-adm-dark') === '1') document.body.classList.add('is-dark');
-    themeBtn.addEventListener('click', function () {
-      var dark = document.body.classList.toggle('is-dark');
-      try { localStorage.setItem('cs-adm-dark', dark ? '1' : '0'); } catch (_) {}
-    });
-  }
-  var fullBtn = $('#mcFullBtn');
-  if (fullBtn) fullBtn.addEventListener('click', function () {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function () {});
-    else document.exitFullscreen && document.exitFullscreen().catch(function () {});
+  try { if (localStorage.getItem('cs-adm-dark') === '1') document.body.classList.add('is-dark'); } catch (_) {}
+  if (themeBtn) themeBtn.addEventListener('click', function () {
+    var dark = document.body.classList.toggle('is-dark');
+    try { localStorage.setItem('cs-adm-dark', dark ? '1' : '0'); } catch (_) {}
+    showToast(dark ? 'Dark contrast theme on.' : 'Light theme on.');
   });
 
   if ($('#logoutBtn')) $('#logoutBtn').addEventListener('click', function () {
-    post('/api/admin/logout').catch(function () {}).finally(function () { showLogin('You are signed out.'); });
+    post('/api/admin/logout').catch(function () {}).then(function () {
+      showLogin(state.preview ? 'Signed out of the preview. Choose Sign in to reopen the sample dashboard.' : 'You are signed out.');
+    });
   });
   if ($('#ovRefresh')) $('#ovRefresh').addEventListener('click', loadOverview);
-  if ($('#rqNew')) $('#rqNew').addEventListener('click', function (e) { openNewBooking(e.currentTarget); });
+  function wireNew(sel) { var b = $(sel); if (b) b.addEventListener('click', function (e) { openNewBooking(e.currentTarget); }); }
+  wireNew('#ovNewAppt'); wireNew('#mcTopNew'); wireNew('#schNewBtn'); wireNew('#rqNew');
+  function wireOutbox(sel) { var b = $(sel); if (b) b.addEventListener('click', function () { selectTab('outbox'); }); }
+  wireOutbox('#ovRemindBtn'); wireOutbox('#schRemindBtn');
   if ($('#rqClear')) $('#rqClear').addEventListener('click', function () { $('#rqQ').value = ''; $('#rqStatus').value = ''; $('#rqDate').value = ''; loadRequests(); });
   if ($('#ptClear')) $('#ptClear').addEventListener('click', function () { $('#ptQ').value = ''; loadPatients(); });
   if ($('#obRefresh')) $('#obRefresh').addEventListener('click', loadOutbox);
-  if ($('#obStatus')) $('#obStatus').addEventListener('change', loadOutbox);
-  if ($('#chRefresh')) $('#chRefresh').addEventListener('click', loadChats);
   if ($('#auRefresh')) $('#auRefresh').addEventListener('click', loadAudit);
 
-  get('/api/admin/me').then(function (d) { showShell(d.staff, d.wa); }).catch(function (err) {
+  window.addEventListener('hashchange', function () {
+    if (!state.staff) return;
+    var want = (location.hash || '#overview').slice(1);
+    if (TABS.indexOf(want) >= 0 && want !== state.tab) selectTab(want, false);
+  });
+
+  /* Shared hooks for the settings helper modules (website content editor, WhatsApp connect panel). */
+  window.CSAdmin = {
+    state: state, el: el, get: get, post: post, put: put, patch: patch, del: del, esc: esc, val: val,
+    showToast: showToast, fmtDate: fmtDate, fmtTime: fmtTime, fmtStamp: fmtStamp, openModal: openModal, closeModal: closeModal,
+    icon: icon, reloadSettings: loadSettings, previewData: previewData
+  };
+
+  /* Boot: ask the same-origin backend who is signed in. On a static host (404 / no JSON) fall back to the sample preview. */
+  get('/api/admin/me').then(function (d) {
+    showShell(d.staff, d.wa);
+  }).catch(function (err) {
     if (err && (err.isStatic || err.status === 404 || err.status === 405 || err instanceof TypeError)) {
       state.preview = true;
-      showShell({ username: 'dr.sejal', name: 'Dr. Sejal More (Preview)' }, { cloudConfigured: false });
+      showShell(
+        { username: 'dr.sejal', name: 'Dr. Sejal More', role: 'owner' },
+        { cloudConfigured: false }
+      );
       if (el.waBadge) {
-        el.waBadge.textContent = 'Live Preview';
+        el.waBadge.textContent = 'Sample preview';
         el.waBadge.classList.add('is-cloud');
-        el.waBadge.title = 'Interactive dashboard preview on Vercel (connect a database for live patient records)';
+        el.waBadge.title = 'Static preview with sample data — connect the clinic server for live patient records';
       }
+      var banner = $('#cloudWarn');
+      if (banner) {
+        banner.hidden = false;
+        banner.innerHTML = '<span><strong>Sample preview.</strong> The clinic server is not connected, so every patient, chat and campaign on this page is sample data. Start <code>node server.js</code> and sign in for live records.</span>';
+      }
+      startClock();
+    } else if (err && err.status === 401) {
+      /* showLogin already handled by jsonRequest */
     } else {
-      el.login.hidden = false;
-      el.shell.hidden = true;
+      el.login.hidden = false; el.shell.hidden = true;
+      if (el.loginOffline) el.loginOffline.hidden = false;
     }
   });
 })();

@@ -13,26 +13,8 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth iframe { pointer-events: none; }
 
 /* ---------- Shared 3D canvas styling ---------- */
-.loader-canvas, .portrait-canvas, .journey-canvas, .prp-canvas, .fol-canvas { display: block; }
+.portrait-canvas, .journey-canvas, .prp-canvas, .fol-canvas { display: block; }
 html.is-loading .journey-canvas { visibility: hidden; }
-
-/* ---------- Loader: 3D stethoscope spotlight (no ring or numeric counter) ---------- */
-.loader-canvas {
-  display: none; position: absolute; left: 50%; top: 50%;
-  width: clamp(330px, 88vw, 520px); height: clamp(330px, 88vw, 520px);
-  transform: translate(-50%, -50%); pointer-events: none; z-index: 1;
-  opacity: 0; transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.loader.is-3d .loader-canvas { display: block; opacity: 1; }
-.loader-ring,
-.loader-core,
-.loader-count { display: none !important; opacity: 0; visibility: hidden; }
-.loader.is-3d .loader-label {
-  transform: translate(-50%, calc(clamp(330px, 88vw, 520px) * 0.25 + 22px));
-  transition: transform 0.6s var(--ease), opacity 0.6s var(--ease);
-}
-.loader.is-3d.is-diving .loader-label { opacity: 0; transform: translate(-50%, calc(clamp(330px, 88vw, 520px) * 0.25 + 32px)); }
-.loader.is-3d.is-diving .loader-brand { opacity: 0; }
 
 /* ---------- Hero point-cloud portrait ---------- */
 .portrait-img { transition: opacity 0.8s var(--ease); }
@@ -327,6 +309,37 @@ html.is-loading .journey-canvas { visibility: hidden; }
   border: 1px solid color-mix(in srgb, var(--gold) 62%, transparent);
   box-shadow: 0 0 46px color-mix(in srgb, var(--sky) 50%, transparent) inset, 0 30px 60px -34px rgba(23, 50, 77, 0.55);
 }
+/* Realistic 3D clinic model (pre-rendered from the CC BY 4.0 "Doctors Clinic" model, see CREDITS.md) */
+.holo-floor--model { width: min(86%, 500px); aspect-ratio: 1261 / 973; }
+.holo-floor--model::before {
+  inset: -3% -2% -2%; border-radius: 30px;
+  background:
+    radial-gradient(66% 58% at 50% 46%, color-mix(in srgb, var(--sky) 34%, transparent), transparent 72%),
+    linear-gradient(150deg, color-mix(in srgb, var(--sky) 26%, transparent), color-mix(in srgb, var(--beige) 30%, transparent) 55%, color-mix(in srgb, var(--gold) 24%, transparent));
+  border: 1px solid color-mix(in srgb, var(--gold) 46%, transparent);
+  box-shadow: 0 0 44px color-mix(in srgb, var(--sky) 42%, transparent) inset, 0 30px 56px -34px rgba(23, 50, 77, 0.5);
+}
+.holo-floor--model::after {
+  content: ""; position: absolute; left: 50%; top: 58%; width: 74%; aspect-ratio: 1; border-radius: 50%;
+  transform: translate(-50%, -50%) translateZ(26px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--sky) 46%, transparent), transparent 76%);
+  filter: blur(10px); opacity: 0.75; pointer-events: none;
+}
+.holo-model {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  user-select: none; -webkit-user-drag: none; pointer-events: none;
+  transform: translateZ(8px);
+  filter: drop-shadow(0 22px 22px rgba(23, 50, 77, 0.26));
+}
+.holo-pin { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; transform: translateZ(var(--z)); transform-style: preserve-3d; }
+.holo-pin::before {
+  content: ""; position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gold-ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 42%, transparent), 0 0 12px var(--gold);
+}
+.holo-pin .holo-tag { --z: 0px; left: 0; top: 0; }
+.holo-floor--model + .holo-sheen { border-radius: 30px; }
+.holo-frame .holo-stage { overflow: visible; }
+.holo-frame > #floorPlan { overflow: hidden; border-radius: 22px; }
 .holo-room { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); transform-style: preserve-3d; }
 .holo-pad {
   position: absolute; inset: 0; border-radius: 9px;

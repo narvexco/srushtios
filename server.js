@@ -21,6 +21,7 @@ const appts = require('./server/appointments');
 const chat = require('./server/chat-engine');
 const wa = require('./server/whatsapp');
 const automation = require('./server/automation');
+const content = require('./server/content');
 
 const PORT = Number(process.env.PORT || (process.argv[2] && /^\d+$/.test(process.argv[2]) ? process.argv[2] : 0) || 8124);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -34,7 +35,8 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif',
-  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp4': 'video/mp4', '.webm': 'video/webm'
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.glb': 'model/gltf-binary'
 };
 const PUBLIC_FILES = new Set(['/index.html', '/privacy.html', '/admin.html', '/favicon.svg', '/favicon.ico', '/robots.txt', '/sitemap.xml']);
 const PUBLIC_DIRS = ['/css/', '/js/', '/assets/', '/public/'];
@@ -158,9 +160,11 @@ function saveDoctorProfile(body) {
 }
 
 function dueAppointmentReminders() {
+  if (getSetting('wa_reminders', '1') === '0') return 0;
   const now = slots.istNow();
   const nowMin = Date.UTC(Number(now.date.slice(0, 4)), Number(now.date.slice(5, 7)) - 1, Number(now.date.slice(8, 10))) / 60000 + now.minutes;
   const rows = db.prepare("SELECT * FROM appointments WHERE request_type = 'appointment' AND status = 'confirmed' AND date >= ? ORDER BY date, time").all(now.date);
+  let scheduled = 0;
   for (const a of rows) {
     const apptMin = Date.UTC(Number(a.date.slice(0, 4)), Number(a.date.slice(5, 7)) - 1, Number(a.date.slice(8, 10))) / 60000 + slots.parseHM(a.time);
     const delta = apptMin - nowMin;
@@ -175,9 +179,11 @@ function dueAppointmentReminders() {
         if (params[0] === prettyDate && params[1] === prettyTime) continue;
       } catch (_) {}
     }
+    scheduled++;
     void wa.notify({ appointmentId: a.id, template: kind, recipient: a.phone, params: [prettyDate, prettyTime, a.ref] })
       .catch((e) => console.error('[reminder]', a.ref, e && e.message || e));
   }
+  return scheduled;
 }
 const reminderTimer = setInterval(dueAppointmentReminders, 60 * 1000);
 if (reminderTimer.unref) reminderTimer.unref();
@@ -401,9 +407,10 @@ async function handleAdmin(req, res, url, method) {
     const date = url.searchParams.get('date') && slots.isDateStr(url.searchParams.get('date')) ? url.searchParams.get('date') : slots.istNow().date;
     const schedule = buildSchedule(date);
     const recent = appts.listAppointments({ limit: 12 });
+    const today = appts.listAppointments({ date: date, limit: 100 });
     const outbox = db.prepare("SELECT n.*, a.ref AS ref FROM notifications n LEFT JOIN appointments a ON a.id = n.appointment_id WHERE n.status = 'queued' ORDER BY n.id DESC LIMIT 12").all();
     const conversations = chat.listSessions(8);
-    return sendJson(res, 200, { ok: true, stats: appts.stats(), date: date, schedule: schedule, recent: recent, outbox: outbox, conversations: conversations, whatsapp: wa.status(), settings: safeAdminSettings() });
+    return sendJson(res, 200, { ok: true, stats: appts.stats(), date: date, schedule: schedule, today: today, recent: recent, outbox: outbox, conversations: conversations, whatsapp: wa.status(), settings: safeAdminSettings() });
   }
   if (pathname === '/api/admin/schedule' && method === 'GET') {
     const date = url.searchParams.get('date') && slots.isDateStr(url.searchParams.get('date')) ? url.searchParams.get('date') : slots.istNow().date;
@@ -475,6 +482,65 @@ async function handleAdmin(req, res, url, method) {
     if (Object.prototype.hasOwnProperty.call(auditBody, 'n8n_webhook_url')) auditBody.n8n_webhook_url = auditBody.n8n_webhook_url ? '[configured]' : '';
     logAudit(actor, 'settings.update', 'settings', '', JSON.stringify(auditBody).slice(0, 300), ip);
     return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config(), whatsapp: wa.status() } });
+  }
+  /* ---- website content manager ---- */
+  if (pathname === '/api/admin/site-content' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, content: content.all(), registryCount: content.registryMap().size });
+  }
+  if (pathname === '/api/admin/site-content' && method === 'PUT') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const out = content.save(body, actor, ip);
+    if (!out.ok) return sendError(res, 422, 'content', out.error);
+    return sendJson(res, 200, { ok: true, changed: out.changed, content: content.all() });
+  }
+  if (pathname === '/api/admin/site-content/upload' && method === 'POST') {
+    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    let image; try { image = await readBody(req, MAX_PROFILE_PHOTO); } catch (e) { return sendError(res, 413, 'too_large', 'Image must be 8 MB or smaller.'); }
+    const out = content.saveImage(mime, image, actor, ip);
+    if (!out.ok) return sendError(res, out.status || 400, 'image', out.error);
+    return sendJson(res, 200, { ok: true, url: out.url });
+  }
+  /* ---- WhatsApp Cloud API connection + templates ---- */
+  if (pathname === '/api/admin/whatsapp' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, status: wa.adminStatus(), templates: wa.listTemplates() });
+  }
+  if (pathname === '/api/admin/whatsapp' && method === 'PUT') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const err = wa.saveConfig(body);
+    if (err) return sendError(res, 422, 'whatsapp', err);
+    logAudit(actor, 'whatsapp.config', 'settings', '', Object.keys(body || {}).join(', ').slice(0, 300), ip);
+    return sendJson(res, 200, { ok: true, status: wa.adminStatus(), templates: wa.listTemplates() });
+  }
+  if (pathname === '/api/admin/whatsapp/verify' && method === 'POST') {
+    const result = await wa.verifyConnection();
+    if (!result.ok) return sendError(res, 502, 'verify_failed', result.error || 'Could not reach Meta.');
+    logAudit(actor, 'whatsapp.verify', 'whatsapp', result.phone && result.phone.displayPhoneNumber || '', 'ok', ip);
+    return sendJson(res, 200, { ok: true, phone: result.phone, status: wa.adminStatus() });
+  }
+  if (pathname === '/api/admin/whatsapp/verify-token' && method === 'POST') {
+    const result = wa.generateVerifyToken();
+    if (!result.ok) return sendError(res, 409, 'verify_token', result.error);
+    logAudit(actor, 'whatsapp.verify_token', 'whatsapp', '', 'generated', ip);
+    return sendJson(res, 200, { ok: true, token: result.token, status: wa.adminStatus() });
+  }
+  if (pathname === '/api/admin/whatsapp/sync-templates' && method === 'POST') {
+    const result = await wa.syncTemplates();
+    if (!result.ok) return sendError(res, 502, 'sync_failed', result.error || 'Could not sync templates.');
+    logAudit(actor, 'whatsapp.sync_templates', 'whatsapp', '', 'updated ' + result.updated, ip);
+    return sendJson(res, 200, { ok: true, updated: result.updated, metaCount: result.metaCount, status: wa.adminStatus(), templates: wa.listTemplates() });
+  }
+  if (pathname === '/api/admin/whatsapp/test' && method === 'POST') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const result = await wa.sendTest(body.to);
+    if (!result.ok) return sendError(res, 502, 'test_failed', result.error || 'Test message failed.');
+    return sendJson(res, 200, { ok: true, id: result.id || '' });
+  }
+  if ((m = /^\/api\/admin\/templates\/([a-z0-9_]{2,60})$/.exec(pathname)) && method === 'PUT') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const result = wa.markTemplate(m[1], body);
+    if (!result.ok) return sendError(res, 422, 'template', result.error);
+    logAudit(actor, 'template.update', 'templates', m[1], Object.keys(body || {}).join(', ').slice(0, 120), ip);
+    return sendJson(res, 200, { ok: true, templates: wa.listTemplates(), status: wa.adminStatus() });
   }
   if (pathname === '/api/admin/integrations/n8n/test' && method === 'POST') {
     const result = await automation.test();
@@ -604,7 +670,7 @@ async function handleAdmin(req, res, url, method) {
 function buildSchedule(date) {
   const info = slots.dayInfo(date);
   const apptsByTime = {};
-  for (const a of db.prepare("SELECT * FROM appointments WHERE date = ? AND request_type = 'appointment' AND status IN ('new','confirmed','visited','follow_up','no_show')").all(date)) apptsByTime[a.time] = a;
+  for (const a of db.prepare("SELECT * FROM appointments WHERE date = ? AND request_type = 'appointment' AND status IN ('new','confirmed','in_consult','visited','follow_up','no_show')").all(date)) apptsByTime[a.time] = a;
   const blocks = {};
   for (const b of db.prepare('SELECT * FROM slot_blocks WHERE date = ?').all(date)) blocks[b.time] = b;
   const rows = info.slots.map((s) => {
@@ -711,8 +777,25 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/profile' && method === 'GET') return sendJson(res, 200, { ok: true, profile: doctorProfile() });
       if (pathname === '/api/appointments' && method === 'POST') return await apiCreateAppointment(req, res);
       if (pathname === '/api/chat' && method === 'POST') return await apiChat(req, res);
+      if (pathname === '/api/site-content' && method === 'GET') return sendJson(res, 200, content.publicPayload());
       if (pathname === '/api/whatsapp/webhook' && method === 'GET') return webhookVerify(req, res, url);
       if (pathname === '/api/whatsapp/webhook' && method === 'POST') return await webhookReceive(req, res);
+      if (pathname === '/api/internal/reminders' && method === 'POST') {
+        const secret = String(req.headers['x-cron-secret'] || '');
+        const expected = process.env.CRON_SECRET || '';
+        let ok = false;
+        if (expected && secret) {
+          const a = Buffer.from(secret), b = Buffer.from(expected);
+          ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+        }
+        if (!ok) {
+          const member = getStaff(req);
+          if (member && sameOrigin(req)) ok = true;
+        }
+        if (!ok) return sendError(res, 401, 'cron_auth', 'Send x-cron-secret or sign in as staff.');
+        const scheduled = dueAppointmentReminders();
+        return sendJson(res, 200, { ok: true, scheduled: scheduled, time: nowIso() });
+      }
       if (pathname.indexOf('/api/admin/') === 0) return await handleAdmin(req, res, url, method);
       return sendError(res, 404, 'not_found', 'Unknown API endpoint');
     }

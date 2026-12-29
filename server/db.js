@@ -128,11 +128,18 @@ CREATE TABLE IF NOT EXISTS templates (
   category TEXT NOT NULL DEFAULT 'utility',
   body TEXT NOT NULL,
   approved INTEGER NOT NULL DEFAULT 0,
+  edited INTEGER NOT NULL DEFAULT 0,
+  meta_status TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   received_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS site_content (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -157,8 +164,17 @@ if (appointmentColumns.indexOf('availability') === -1) {
 db.exec(`
 DROP INDEX IF EXISTS idx_active_slot;
 CREATE UNIQUE INDEX idx_active_slot ON appointments(date, time)
-  WHERE request_type = 'appointment' AND status IN ('new', 'confirmed', 'visited', 'follow_up', 'no_show');
+  WHERE request_type = 'appointment' AND status IN ('new', 'confirmed', 'in_consult', 'visited', 'follow_up', 'no_show');
 `);
+
+/* Templates edited from the CRM are never overwritten by the built-in seed on restart. */
+const templateColumns = db.prepare('PRAGMA table_info(templates)').all().map((row) => row.name);
+if (templateColumns.indexOf('edited') === -1) {
+  db.exec('ALTER TABLE templates ADD COLUMN edited INTEGER NOT NULL DEFAULT 0');
+}
+if (templateColumns.indexOf('meta_status') === -1) {
+  db.exec("ALTER TABLE templates ADD COLUMN meta_status TEXT NOT NULL DEFAULT ''");
+}
 
 /* Upgrade databases created before template parameters were retained for manual sends. */
 const notificationColumns = db.prepare('PRAGMA table_info(notifications)').all().map((row) => row.name);
@@ -268,7 +284,7 @@ const TEMPLATES = [
   ['doctor_new_booking', 'utility', 'New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.']
 ];
 for (const [name, cat, body] of TEMPLATES) {
-  db.prepare('INSERT INTO templates(name, category, body, approved, updated_at) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET category = excluded.category, body = excluded.body, updated_at = excluded.updated_at WHERE templates.approved = 0')
+  db.prepare('INSERT INTO templates(name, category, body, approved, updated_at) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET category = excluded.category, body = excluded.body, updated_at = excluded.updated_at WHERE templates.approved = 0 AND templates.edited = 0')
     .run(name, cat, body, 0, nowIso());
 }
 

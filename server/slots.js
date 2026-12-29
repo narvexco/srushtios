@@ -75,11 +75,11 @@ function slotTimes() {
   return out;
 }
 
-const ACTIVE_STATUSES = ['new', 'confirmed', 'visited', 'follow_up', 'no_show'];
+const ACTIVE_STATUSES = ['new', 'confirmed', 'in_consult', 'visited', 'follow_up', 'no_show'];
 
 function bookedMap(date) {
   const rows = db.prepare(
-    "SELECT time, status, ref FROM appointments WHERE date = ? AND request_type = 'appointment' AND status IN ('new','confirmed','visited','follow_up','no_show')"
+    "SELECT time, status, ref FROM appointments WHERE date = ? AND request_type = 'appointment' AND status IN ('new','confirmed','in_consult','visited','follow_up','no_show')"
   ).all(date);
   const map = {};
   for (const r of rows) map[r.time] = r;

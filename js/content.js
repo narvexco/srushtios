@@ -15,6 +15,10 @@
     return esc(s).replace(/\[\[([^\]]+)\]\]/g, '<span class="ph" title="Placeholder — awaiting verified content">[[$1]]</span>');
   }
   function real(v) { return typeof v === 'string' && v.trim() !== ''; }
+  function label(key, fallback) {
+    var l = (cfg.copy && cfg.copy.labels) || {};
+    return real(l[key]) ? l[key] : fallback;
+  }
 
   function loadScriptOnce(src) {
     var s = document.createElement('script'); s.src = src; s.async = true;
@@ -48,7 +52,7 @@
         '</div>' +
         '<button type="button" class="portrait-profile-trigger" data-profile-open aria-haspopup="dialog" aria-controls="doctorProfileDialog" aria-label="Meet Dr. Sejal More and view her profile">' +
           '<span class="portrait-cap glass-chip"><span class="dot" aria-hidden="true"></span>' +
-            '<span class="pc-text"></span><span class="profile-cta-label">Meet the doctor <span aria-hidden="true">↗</span></span>' +
+            '<span class="pc-text"></span><span class="profile-cta-label">' + esc(label('meetDoctor', 'Meet the doctor')) + ' <span aria-hidden="true">↗</span></span>' +
           '</span>' +
         '</button>';
     }
@@ -99,7 +103,7 @@
     if (!el) return;
     el.innerHTML = cfg.copy.services.map(function (s, i) {
       var on = !!s.enabled;
-      var media = real(s.image) ? '<figure class="svc-media"><img src="' + esc(s.image) + '" alt="' + esc(s.imageAlt || ('Illustrative stock photo for ' + s.name)) + '" loading="lazy" decoding="async"><span class="visual-label" aria-hidden="true">Illustrative visual</span></figure>' : '';
+      var media = real(s.image) ? '<figure class="svc-media"><img src="' + esc(s.image) + '" alt="' + esc(s.imageAlt || ('Illustrative stock photo for ' + s.name)) + '" loading="lazy" decoding="async"><span class="visual-label" aria-hidden="true">' + esc(label('illustrativeVisual', 'Illustrative visual')) + '</span></figure>' : '';
       return '<article class="svc-card glass" data-reveal data-tilt style="--d:' + (i * 90) + 'ms">' +
         media +
         '<div class="svc-top"><span class="chip' + (on ? ' chip-on' : '') + '"><span class="dot" aria-hidden="true"></span>' + esc(on ? t('services.enabled') : t('services.pending')) + '</span>' +
@@ -112,10 +116,10 @@
     }).join('');
   }
 
-  /* ---------- Clinic: illustrative hologram floor plan, gallery, visit info ---------- */
-  function holoRoom(x, y, w, h, z, labelKey, variant) {
-    return '<div class="holo-room' + (variant ? ' ' + variant : '') + '" style="--x:' + x + '%;--y:' + y + '%;--w:' + w + '%;--h:' + h + '%;--z:' + z + 'px">' +
-      '<span class="holo-pad"></span><span class="holo-tag">' + esc(t(labelKey)) + '</span></div>';
+  /* ---------- Clinic: illustrative 3D model stage, gallery, visit info ---------- */
+  function holoPin(x, y, z, labelKey) {
+    return '<span class="holo-pin" style="--x:' + x + '%;--y:' + y + '%;--z:' + z + 'px">' +
+      '<span class="holo-tag">' + esc(t(labelKey)) + '</span></span>';
   }
   function renderClinic() {
     var plan = byId('floorPlan'), gallery = byId('clinicGallery'), visit = byId('clinicVisit'), holoNote = byId('holoNote'), holoFrame = byId('holoFrame');
@@ -125,13 +129,14 @@
         if (holoNote) holoNote.hidden = true;
       } else {
         plan.innerHTML =
-          '<div class="holo-stage" id="holoStage" tabindex="0" role="img" aria-label="' + esc(t('clinic.holoNote')) + '">' +
-            '<div class="holo-floor">' +
-              holoRoom(4, 54, 24, 38, 30, 'clinic.entry', 'holo-entry') +
-              holoRoom(31, 40, 24, 40, 44, 'clinic.holoReception') +
-              holoRoom(58, 12, 38, 40, 52, 'clinic.holoConsult') +
-              holoRoom(58, 56, 22, 36, 40, 'clinic.holoProcedure') +
-              holoRoom(83, 56, 13, 36, 32, 'clinic.holoWash') +
+          '<div class="holo-stage" id="holoStage" tabindex="0" role="img" aria-label="Illustrative 3D clinic model with a waiting area, reception, consultation rooms, a treatment room and a washroom — not Srushti Clinic\'s actual floor plan. Drag or use the arrow keys to rotate.">' +
+            '<div class="holo-floor holo-floor--model">' +
+              '<img class="holo-model" src="' + esc(real(cfg.assets.holoModel) ? cfg.assets.holoModel : 'public/images/clinic-3d-floorplan.webp') + '" width="1261" height="973" alt="Illustrative 3D cutaway model of a clinic interior: waiting area, reception desk, consultation rooms, a treatment room and a washroom. Not Srushti Clinic\'s actual floor plan." loading="lazy" decoding="async" draggable="false">' +
+              holoPin(34, 20, 62, 'clinic.entry') +
+              holoPin(45, 31, 74, 'clinic.holoReception') +
+              holoPin(30, 62, 66, 'clinic.holoConsult') +
+              holoPin(61, 46, 72, 'clinic.holoProcedure') +
+              holoPin(83, 33, 58, 'clinic.holoWash') +
               '<span class="holo-x" aria-hidden="true"></span><span class="holo-z" aria-hidden="true"></span>' +
             '</div>' +
             '<span class="holo-sheen" aria-hidden="true"></span>' +
@@ -147,7 +152,7 @@
           '<div class="gal-media' + (src ? '' : ' gal-empty') + '">' +
             (src ? '<img src="' + esc(src) + '" alt="' + esc((realGallery[i] && realGallery[i].alt) || g.label) + '" loading="lazy" decoding="async">' :
               ICON.img + '<span class="ph">' + esc(g.placeholder) + '</span>') +
-            (src ? '<span class="gal-tag">Illustrative stock photo</span>' : '') +
+            (src ? '<span class="gal-tag">' + esc(label('illustrative', 'Illustrative stock photo')) + '</span>' : '') +
             '<span class="gal-chip">' + esc(g.label) + '</span>' +
             '<span class="gal-glare" aria-hidden="true"></span>' +
           '</div>' +
@@ -197,8 +202,8 @@
         '<figcaption>' + esc(r.name) + (real(r.date) ? ' · ' + esc(r.date) : '') + '</figcaption></figure>';
     }).join('');
     mount.innerHTML = '<section class="section section-tight" id="reviews" aria-labelledby="reviews-title"><div class="wrap">' +
-      '<header class="section-head" data-reveal><p class="eyebrow"><span class="eyebrow-num">07</span><span>Reviews</span></p>' +
-      '<h2 id="reviews-title">In patients\' words</h2></header><div class="review-grid">' + items + '</div></div></section>';
+      '<header class="section-head" data-reveal><p class="eyebrow"><span class="eyebrow-num">07</span><span>' + esc(label('reviewsEyebrow', 'Reviews')) + '</span></p>' +
+      '<h2 id="reviews-title">' + esc(label('reviewsTitle', 'In patients\' words')) + '</h2></header><div class="review-grid">' + items + '</div></div></section>';
   }
 
   /* ---------- Contact ---------- */
@@ -247,7 +252,7 @@
         '<div class="gal-media c-photo-media' + (g0real ? '' : ' gal-empty') + '" data-gallery-kind="' + esc(g0.key) + '">' +
           (g0real ? '<img src="' + esc(g0real.src) + '" alt="' + esc(real(g0real.alt) ? g0real.alt : g0.label) + '" loading="lazy" decoding="async">' :
             ICON.img + '<span class="ph">' + esc(g0.placeholder) + '</span>') +
-          (g0real ? '<span class="gal-tag">Illustrative stock photo — not Srushti Clinic</span>' : '') +
+          (g0real ? '<span class="gal-tag">' + esc(label('illustrativeNotClinic', 'Illustrative stock photo — not Srushti Clinic')) + '</span>' : '') +
           '<span class="gal-chip">' + esc(g0.label) + '</span>' +
           '<span class="gal-glare" aria-hidden="true"></span>' +
         '</div>' +

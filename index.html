@@ -18,7 +18,6 @@
     (function () {
       var d = document.documentElement;
       d.classList.add('js');
-      try { if (sessionStorage.getItem('cs-intro') === '1') d.classList.add('intro-seen'); } catch (e) {}
       try {
         var t = localStorage.getItem('cs-theme');
         if (t !== 'day' && t !== 'evening') {
@@ -39,9 +38,9 @@
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/components.css?v=hair-science-20261228">
-  <link rel="stylesheet" href="css/sections.css?v=illustrative-imagery-20261229">
-  <link rel="stylesheet" href="css/premium.css?v=illustrative-imagery-20261229">
+  <link rel="stylesheet" href="css/components.css?v=content-cms-20261229">
+  <link rel="stylesheet" href="css/sections.css?v=content-cms-20261229">
+  <link rel="stylesheet" href="css/premium.css?v=content-cms-20261229">
   <link rel="stylesheet" href="css/kinetic.css?v=kinetic-20261228">
   <link rel="stylesheet" href="css/cinema.css?v=illustrative-imagery-20261229">
   <link rel="stylesheet" href="css/visuals.css?v=licensed-visuals-20261228">
@@ -55,24 +54,32 @@
 <body>
   <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to main content</a>
 
-  <!-- ============ Loader: 3D stethoscope (WebGL) with ring + counter fallback ============ -->
+  <!-- ============ Intro loader: realistic 3D stethoscope, ring + 0-100 counter ============ -->
   <div class="loader" id="loader" role="status" aria-live="polite" data-i18n-aria="loader.aria" aria-label="Loading Srushti Clinic">
     <div class="loader-inner">
-      <canvas class="loader-canvas" id="loaderCanvas" aria-hidden="true"></canvas>
-      <div class="loader-steth-fallback" aria-hidden="true">
-        <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M36 24v26a22 22 0 0 0 44 0V24"/>
-          <path d="M30 24h12M74 24h12"/>
-          <path d="M58 72v14a18 18 0 0 0 36 0v-8"/>
-          <circle cx="94" cy="68" r="9"/>
-          <circle cx="94" cy="68" r="3.5" fill="currentColor" stroke="none"/>
+      <div class="loader-stage" id="loaderStage">
+        <span class="loader-glow" aria-hidden="true"></span>
+        <svg class="loader-ring" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="loaderGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#86bfe8"/>
+              <stop offset="0.5" stop-color="#d8b57f"/>
+              <stop offset="1" stop-color="#86bfe8"/>
+            </linearGradient>
+          </defs>
+          <circle class="loader-ring-track" cx="100" cy="100" r="92"/>
+          <circle class="loader-ring-arc" id="loaderArc" cx="100" cy="100" r="92" stroke="url(#loaderGrad)"/>
         </svg>
+        <span class="loader-shadow" aria-hidden="true"></span>
+        <figure class="loader-steth" aria-hidden="true">
+          <img class="loader-steth-img" src="public/images/stethoscope-3d.webp" width="1040" height="901" alt="" decoding="async" fetchpriority="high" draggable="false" data-cms-img="img-1">
+        </figure>
+        <span class="loader-core" id="loaderCore" aria-hidden="true"><span class="loader-count" id="loaderCount">000</span><span class="loader-pct">%</span></span>
       </div>
-      <span class="loader-core" id="loaderCore" hidden><span class="loader-count" id="loaderCount">000</span></span>
-      <span class="loader-label" id="loaderLabel" data-key="loader.label1">Preparing the studio</span>
+      <span class="loader-label" id="loaderLabel" data-key="loader.label1">Warming up the stethoscope</span>
       <span class="loader-brand">Srushti <em>Clinic</em></span>
     </div>
-    <button class="loader-skip" id="loaderSkip" type="button" data-i18n="loader.skip">Skip</button>
+    <button class="loader-skip" id="loaderSkip" type="button" data-i18n="loader.skip">Skip intro</button>
   </div>
 
   <!-- ============ Backdrop: sky-blue → beige aurora + paper grain ============ -->
@@ -85,8 +92,8 @@
   <!-- ============ Header ============ -->
   <header class="site-header" id="siteHeader">
     <div class="header-bar">
-      <a class="brand" href="#top" aria-label="Srushti Clinic — home">Srushti <em>Clinic</em></a>
-      <span class="brand-sub">Dr. Sejal More · BAMS</span>
+      <a class="brand" href="#top" aria-label="Srushti Clinic — home"><span data-cms="html-100">Srushti</span> <em data-cms="html-1">Clinic</em></a>
+      <span class="brand-sub" data-cms="html-2">Dr. Sejal More · BAMS</span>
       <nav class="nav" aria-label="Primary">
         <a href="#top" data-profile-open aria-controls="doctorProfileDialog" data-i18n="nav.about">About</a>
         <a href="#prp" data-i18n="nav.prp">PRP</a>
@@ -133,8 +140,8 @@
       <div class="wrap">
         <div class="hero-grid">
           <div class="hero-copy">
-            <p class="eyebrow" data-reveal><span class="eyebrow-num">SC</span><span data-i18n="hero.eyebrow">Srushti Clinic · Hair restoration</span></p>
-            <h1 id="hero-title" data-reveal style="--d:80ms"><span>Dr. Sejal</span> <span><em>More</em></span></h1>
+            <p class="eyebrow" data-reveal><span class="eyebrow-num" data-cms="html-3">SC</span><span data-i18n="hero.eyebrow">Srushti Clinic · Hair restoration</span></p>
+            <h1 id="hero-title" data-reveal style="--d:80ms"><span data-cms="html-4">Dr. Sejal</span> <span><em data-cms="html-5">More</em></span></h1>
             <p class="hero-sub" data-reveal style="--d:160ms" data-i18n="hero.sub">BAMS · Founder, Srushti Clinic</p>
             <p class="hero-lead" data-reveal style="--d:220ms" data-i18n="hero.lead">Hair restoration and consultation</p>
             <p class="hero-text" data-reveal style="--d:280ms" data-i18n="hero.copy">A calm space to understand your hair and scalp concerns, and to take the next step with clarity.</p>
@@ -162,11 +169,11 @@
       <div class="film-track" id="filmTrack">
         <div class="film-sticky" id="filmSticky" data-film-stage="0">
           <div class="film-shots" aria-hidden="true">
-            <figure class="film-shot is-active" data-film-shot="0"><img src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient; not a Srushti Clinic photo." width="1024" height="1536" loading="lazy" decoding="async"></figure>
-            <figure class="film-shot" data-film-shot="1"><img src="public/images/prp-hair-science.webp" alt="Illustrative rendering of hair shafts growing from follicles in a skin cross-section." width="1344" height="756" loading="lazy" decoding="async"></figure>
-            <figure class="film-shot" data-film-shot="2"><img src="public/images/prp-centrifuge.webp" alt="Illustrative image of gloved hands loading blood sample tubes into a centrifuge." width="652" height="470" loading="lazy" decoding="async"></figure>
-            <figure class="film-shot" data-film-shot="3"><img src="public/images/clinic-hero-bg.webp" alt="Illustrative glowing illustration of a woman in profile with long hair." width="1344" height="756" loading="lazy" decoding="async"></figure>
-            <figure class="film-shot" data-film-shot="4"><img src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient; not a Srushti Clinic photo." width="1024" height="1536" loading="lazy" decoding="async"></figure>
+            <figure class="film-shot is-active" data-film-shot="0"><img src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient; not a Srushti Clinic photo." width="1024" height="1536" loading="lazy" decoding="async" data-cms-img="img-2"></figure>
+            <figure class="film-shot" data-film-shot="1"><img src="public/images/prp-hair-science.webp" alt="Illustrative rendering of hair shafts growing from follicles in a skin cross-section." width="1344" height="756" loading="lazy" decoding="async" data-cms-img="img-3"></figure>
+            <figure class="film-shot" data-film-shot="2"><img src="public/images/prp-centrifuge.webp" alt="Illustrative image of gloved hands loading blood sample tubes into a centrifuge." width="652" height="470" loading="lazy" decoding="async" data-cms-img="img-4"></figure>
+            <figure class="film-shot" data-film-shot="3"><img src="public/images/clinic-hero-bg.webp" alt="Illustrative glowing illustration of a woman in profile with long hair." width="1344" height="756" loading="lazy" decoding="async" data-cms-img="img-5"></figure>
+            <figure class="film-shot" data-film-shot="4"><img src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient; not a Srushti Clinic photo." width="1024" height="1536" loading="lazy" decoding="async" data-cms-img="img-6"></figure>
             <span class="film-tint film-tint--a"></span>
             <span class="film-tint film-tint--b"></span>
           </div>
@@ -174,50 +181,50 @@
 
           <div class="film-ui">
             <div class="film-top">
-              <p class="film-kicker"><span class="film-dot" aria-hidden="true"></span>Srushti Clinic · Hair restoration</p>
+              <p class="film-kicker"><span class="film-dot" aria-hidden="true"></span><span data-cms="html-101">Srushti Clinic · Hair restoration</span></p>
               <div class="film-top-right">
                 <span class="film-count" aria-hidden="true"><b id="filmCount">01</b><span> / 05</span></span>
-                <button type="button" class="btn btn-primary film-book" data-book data-magnetic>Book a visit</button>
+                <button type="button" class="btn btn-primary film-book" data-book data-magnetic data-cms="html-6">Book a visit</button>
               </div>
             </div>
 
             <div class="film-body">
               <article class="film-caption is-active" data-film-caption="0">
-                <p class="film-tag">01 — Start with your concern</p>
-                <h2 id="filmTitle">A calmer way to understand your hair.</h2>
-                <p>Hair restoration and consultation with Dr. Sejal More, BAMS, Founder of Srushti Clinic.</p>
-                <p class="film-note">Illustrative image — not a photograph of Srushti Clinic or its patients.</p>
+                <p class="film-tag" data-cms="html-7">01 — Start with your concern</p>
+                <h2 id="filmTitle" data-cms="html-8">A calmer way to understand your hair.</h2>
+                <p data-cms="html-9">Hair restoration and consultation with Dr. Sejal More, BAMS, Founder of Srushti Clinic.</p>
+                <p class="film-note" data-cms="html-10">Illustrative image — not a photograph of Srushti Clinic or its patients.</p>
               </article>
               <article class="film-caption" data-film-caption="1">
-                <p class="film-tag">02 — Explore PRP</p>
-                <h2>How healthy hair begins, at the root.</h2>
-                <p>Explore PRP and the hair growth cycle in plain language. General information only — not a promise of outcome.</p>
-                <p class="film-note">Illustrative rendering.</p>
+                <p class="film-tag" data-cms="html-11">02 — Explore PRP</p>
+                <h2 data-cms="html-12">How healthy hair begins, at the root.</h2>
+                <p data-cms="html-13">Explore PRP and the hair growth cycle in plain language. General information only — not a promise of outcome.</p>
+                <p class="film-note" data-cms="html-14">Illustrative rendering.</p>
               </article>
               <article class="film-caption" data-film-caption="2">
-                <p class="film-tag">03 — General process information</p>
-                <h2>PRP, step by step.</h2>
-                <p>Consultation, blood sample, separation and scalp application. The clinic’s protocol may vary.</p>
-                <p class="film-note">General information only. The clinician decides whether PRP is suitable and explains risks, alternatives and uncertain outcomes. Illustrative images — not Srushti Clinic photos.</p>
+                <p class="film-tag" data-cms="html-15">03 — General process information</p>
+                <h2 data-cms="html-16">PRP, step by step.</h2>
+                <p data-cms="html-17">Consultation, blood sample, separation and scalp application. The clinic’s protocol may vary.</p>
+                <p class="film-note" data-cms="html-18">General information only. The clinician decides whether PRP is suitable and explains risks, alternatives and uncertain outcomes. Illustrative images — not Srushti Clinic photos.</p>
               </article>
               <article class="film-caption" data-film-caption="3">
-                <p class="film-tag">04 — Plan your visit</p>
-                <h2>Evening OPD, 6 PM to 10 PM.</h2>
-                <p>Share when you are generally free. The clinic checks its diary and confirms an open consultation on WhatsApp.</p>
-                <p class="film-note">Illustrative artwork.</p>
+                <p class="film-tag" data-cms="html-19">04 — Plan your visit</p>
+                <h2 data-cms="html-20">Evening OPD, 6 PM to 10 PM.</h2>
+                <p data-cms="html-21">Share when you are generally free. The clinic checks its diary and confirms an open consultation on WhatsApp.</p>
+                <p class="film-note" data-cms="html-22">Illustrative artwork.</p>
               </article>
               <article class="film-caption film-caption--lights" data-film-caption="4">
-                <p class="film-tag">05 — Choose your light</p>
-                <h2>Now pick a light.</h2>
-                <p>Tap one. The whole room follows.</p>
+                <p class="film-tag" data-cms="html-23">05 — Choose your light</p>
+                <h2 data-cms="html-24">Now pick a light.</h2>
+                <p data-cms="html-25">Tap one. The whole room follows.</p>
                 <div class="film-lights" role="group" aria-label="Choose your light">
-                  <button type="button" class="film-light" data-light-btn="golden" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name">Golden</span></button>
-                  <button type="button" class="film-light" data-light-btn="rose" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name">Rose</span></button>
-                  <button type="button" class="film-light" data-light-btn="aqua" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name">Aqua</span></button>
-                  <button type="button" class="film-light" data-light-btn="moon" aria-pressed="true"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name">Moon</span></button>
-                  <button type="button" class="film-light" data-light-btn="sage" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name">Sage</span></button>
+                  <button type="button" class="film-light" data-light-btn="golden" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name" data-cms="html-26">Golden</span></button>
+                  <button type="button" class="film-light" data-light-btn="rose" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name" data-cms="html-27">Rose</span></button>
+                  <button type="button" class="film-light" data-light-btn="aqua" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name" data-cms="html-28">Aqua</span></button>
+                  <button type="button" class="film-light" data-light-btn="moon" aria-pressed="true"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name" data-cms="html-29">Moon</span></button>
+                  <button type="button" class="film-light" data-light-btn="sage" aria-pressed="false"><span class="film-light-swatch" aria-hidden="true"></span><span class="film-light-name" data-cms="html-30">Sage</span></button>
                 </div>
-                <p class="film-note">Illustrative image — not a photograph of Srushti Clinic or its patients.</p>
+                <p class="film-note" data-cms="html-31">Illustrative image — not a photograph of Srushti Clinic or its patients.</p>
               </article>
             </div>
           </div>
@@ -235,8 +242,8 @@
           <span class="clk-glow" aria-hidden="true"></span>
           <div class="clk-inner">
             <header class="clk-head">
-              <p class="clk-eyebrow">One evening at Srushti Clinic</p>
-              <p class="clk-tag">Illustrative · OPD 6–10 PM</p>
+              <p class="clk-eyebrow" data-cms="html-32">One evening at Srushti Clinic</p>
+              <p class="clk-tag" data-cms="html-33">Illustrative · OPD 6–10 PM</p>
             </header>
             <div class="clk-timewrap">
               <div class="clk-time" aria-hidden="true">
@@ -277,75 +284,75 @@
           <div class="six-inner">
             <header class="six-head">
               <div>
-                <p class="six-eyebrow">What to expect</p>
-                <h2 id="sixTitle">Six steps, <em>made simple.</em></h2>
+                <p class="six-eyebrow" data-cms="html-34">What to expect</p>
+                <h2 id="sixTitle"><span data-cms="html-102">Six steps,</span> <em data-cms="html-35">made simple.</em></h2>
               </div>
-              <p class="six-note">Photos are illustrative · General information only</p>
+              <p class="six-note" data-cms="html-36">Photos are illustrative · General information only</p>
             </header>
             <div class="six-grid">
               <ol class="six-list" id="sixList">
                 <li class="six-item is-active">
                   <button type="button" class="six-btn" data-six="0" aria-expanded="true" aria-controls="sixD0" aria-current="step">
                     <span class="six-num" aria-hidden="true">01</span>
-                    <span class="six-copy"><span class="six-t">Share your concern</span><span class="six-d" id="sixD0">Tell us what you’d like to discuss — hair, PRP, or something else.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-37">Share your concern</span><span class="six-d" id="sixD0" data-cms="html-38">Tell us what you’d like to discuss — hair, PRP, or something else.</span></span>
                   </button>
                 </li>
                 <li class="six-item">
                   <button type="button" class="six-btn" data-six="1" aria-expanded="false" aria-controls="sixD1">
                     <span class="six-num" aria-hidden="true">02</span>
-                    <span class="six-copy"><span class="six-t">Choose your time</span><span class="six-d" id="sixD1">Share the days and times that generally suit you. No slot is held until the clinic confirms.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-39">Choose your time</span><span class="six-d" id="sixD1" data-cms="html-40">Share the days and times that generally suit you. No slot is held until the clinic confirms.</span></span>
                   </button>
                 </li>
                 <li class="six-item">
                   <button type="button" class="six-btn" data-six="2" aria-expanded="false" aria-controls="sixD2">
                     <span class="six-num" aria-hidden="true">03</span>
-                    <span class="six-copy"><span class="six-t">The clinic checks its diary</span><span class="six-d" id="sixD2">Staff look for an open consultation slot that fits your availability.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-41">The clinic checks its diary</span><span class="six-d" id="sixD2" data-cms="html-42">Staff look for an open consultation slot that fits your availability.</span></span>
                   </button>
                 </li>
                 <li class="six-item">
                   <button type="button" class="six-btn" data-six="3" aria-expanded="false" aria-controls="sixD3">
                     <span class="six-num" aria-hidden="true">04</span>
-                    <span class="six-copy"><span class="six-t">Meet Dr. Sejal More</span><span class="six-d" id="sixD3">A doctor-led consultation with Dr. Sejal More, BAMS, Founder of Srushti Clinic, about your hair and scalp concerns.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-43">Meet Dr. Sejal More</span><span class="six-d" id="sixD3" data-cms="html-44">A doctor-led consultation with Dr. Sejal More, BAMS, Founder of Srushti Clinic, about your hair and scalp concerns.</span></span>
                   </button>
                 </li>
                 <li class="six-item">
                   <button type="button" class="six-btn" data-six="4" aria-expanded="false" aria-controls="sixD4">
                     <span class="six-num" aria-hidden="true">05</span>
-                    <span class="six-copy"><span class="six-t">Understand your options</span><span class="six-d" id="sixD4">Discuss whether PRP is suitable, with risks, alternatives and uncertain outcomes explained. General information only.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-45">Understand your options</span><span class="six-d" id="sixD4" data-cms="html-46">Discuss whether PRP is suitable, with risks, alternatives and uncertain outcomes explained. General information only.</span></span>
                   </button>
                 </li>
                 <li class="six-item">
                   <button type="button" class="six-btn" data-six="5" aria-expanded="false" aria-controls="sixD5">
                     <span class="six-num" aria-hidden="true">06</span>
-                    <span class="six-copy"><span class="six-t">Confirm on WhatsApp</span><span class="six-d" id="sixD5">Once a slot is chosen, the clinic confirms your appointment on WhatsApp.</span></span>
+                    <span class="six-copy"><span class="six-t" data-cms="html-47">Confirm on WhatsApp</span><span class="six-d" id="sixD5" data-cms="html-48">Once a slot is chosen, the clinic confirms your appointment on WhatsApp.</span></span>
                   </button>
                 </li>
               </ol>
               <div class="six-stage" aria-hidden="true">
                 <div class="six-mosaic">
                   <figure class="six-panel" data-col="0">
-                    <img class="is-active" data-six-img="0" src="public/images/step-concern-mirror.webp" alt="Illustrative stock photo of a woman checking her hair in a hand mirror." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="1" src="public/images/step-time-calendar.webp" alt="Illustrative stock photo of an open monthly planner with a pen." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="2" src="public/images/step-diary-call.webp" alt="Illustrative stock photo of a clinician answering a phone call beside a laptop; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="3" src="public/images/dr-sejal-profile.webp" alt="Dr. Sejal More, in the portrait supplied by the clinic owner." loading="lazy" decoding="async">
-                    <img data-six-img="4" src="public/images/step-options-scan.webp" alt="Illustrative stock photo of a clinician showing a scan on a tablet to a patient; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="5" src="public/images/step-confirm-chat.webp" alt="Illustrative stock photo of a hand holding a smartphone showing a messaging conversation." width="900" height="1200" loading="lazy" decoding="async">
+                    <img class="is-active" data-six-img="0" src="public/images/step-concern-mirror.webp" alt="Illustrative stock photo of a woman checking her hair in a hand mirror." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-7">
+                    <img data-six-img="1" src="public/images/step-time-calendar.webp" alt="Illustrative stock photo of an open monthly planner with a pen." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-8">
+                    <img data-six-img="2" src="public/images/step-diary-call.webp" alt="Illustrative stock photo of a clinician answering a phone call beside a laptop; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-9">
+                    <img data-six-img="3" src="public/images/dr-sejal-profile.webp" alt="Dr. Sejal More, in the portrait supplied by the clinic owner." loading="lazy" decoding="async" data-cms-img="img-10">
+                    <img data-six-img="4" src="public/images/step-options-scan.webp" alt="Illustrative stock photo of a clinician showing a scan on a tablet to a patient; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-11">
+                    <img data-six-img="5" src="public/images/step-confirm-chat.webp" alt="Illustrative stock photo of a hand holding a smartphone showing a messaging conversation." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-12">
                   </figure>
                   <figure class="six-panel" data-col="1">
-                    <img class="is-active" data-six-img="0" src="public/images/step-concern-brush.webp" alt="Illustrative stock photo of a hairbrush holding loose strands of hair." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="1" src="public/images/step-time-clock.webp" alt="Illustrative stock photo of a pink alarm clock beside a desk calendar." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="2" src="public/images/step-diary-desk.webp" alt="Illustrative stock photo of a staff member checking a desk computer; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="3" src="public/images/step-meet-notes.webp" alt="Illustrative stock photo of a doctor writing consultation notes; not Dr. Sejal or Srushti Clinic." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="4" src="public/images/step-options-tablet.webp" alt="Illustrative stock photo of a clinician holding a tablet with a colleague in the background." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="5" src="public/images/step-confirm-typing.webp" alt="Illustrative stock photo of hands typing a message on a smartphone." width="900" height="1200" loading="lazy" decoding="async">
+                    <img class="is-active" data-six-img="0" src="public/images/step-concern-brush.webp" alt="Illustrative stock photo of a hairbrush holding loose strands of hair." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-13">
+                    <img data-six-img="1" src="public/images/step-time-clock.webp" alt="Illustrative stock photo of a pink alarm clock beside a desk calendar." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-14">
+                    <img data-six-img="2" src="public/images/step-diary-desk.webp" alt="Illustrative stock photo of a staff member checking a desk computer; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-15">
+                    <img data-six-img="3" src="public/images/step-meet-notes.webp" alt="Illustrative stock photo of a doctor writing consultation notes; not Dr. Sejal or Srushti Clinic." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-16">
+                    <img data-six-img="4" src="public/images/step-options-tablet.webp" alt="Illustrative stock photo of a clinician holding a tablet with a colleague in the background." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-17">
+                    <img data-six-img="5" src="public/images/step-confirm-typing.webp" alt="Illustrative stock photo of hands typing a message on a smartphone." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-18">
                   </figure>
                   <figure class="six-panel" data-col="2">
-                    <img class="is-active" data-six-img="0" src="public/images/step-concern-hair.webp" alt="Illustrative stock photo of a close-up of hair strands." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="1" src="public/images/step-time-desk.webp" alt="Illustrative stock photo of an open planner, pen and desk clock." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="2" src="public/images/step-diary-reception.webp" alt="Illustrative stock photo of a clinician speaking on a desk phone; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="3" src="public/images/step-meet-consult.webp" alt="Illustrative stock photo of a clinician listening to a patient during a consultation; not Dr. Sejal or Srushti Clinic." width="900" height="1200" loading="lazy" decoding="async">
-                    <img data-six-img="4" src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient." loading="lazy" decoding="async">
-                    <img data-six-img="5" src="public/images/step-confirm-phone.webp" alt="Illustrative stock photo of a person using a smartphone to reply to a message." width="900" height="1200" loading="lazy" decoding="async">
+                    <img class="is-active" data-six-img="0" src="public/images/step-concern-hair.webp" alt="Illustrative stock photo of a close-up of hair strands." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-19">
+                    <img data-six-img="1" src="public/images/step-time-desk.webp" alt="Illustrative stock photo of an open planner, pen and desk clock." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-20">
+                    <img data-six-img="2" src="public/images/step-diary-reception.webp" alt="Illustrative stock photo of a clinician speaking on a desk phone; not Srushti Clinic staff." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-21">
+                    <img data-six-img="3" src="public/images/step-meet-consult.webp" alt="Illustrative stock photo of a clinician listening to a patient during a consultation; not Dr. Sejal or Srushti Clinic." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-22">
+                    <img data-six-img="4" src="public/images/prp-consultation.webp" alt="Illustrative image of a clinician showing a scalp scan on a tablet to a patient." loading="lazy" decoding="async" data-cms-img="img-23">
+                    <img data-six-img="5" src="public/images/step-confirm-phone.webp" alt="Illustrative stock photo of a person using a smartphone to reply to a message." width="900" height="1200" loading="lazy" decoding="async" data-cms-img="img-24">
                   </figure>
                 </div>
               </div>
@@ -380,20 +387,20 @@
             <h2 id="prp-title" data-i18n="prp.title">PRP, step by step</h2>
           </div>
           <p class="section-note">
-            <span class="chip"><span class="dot" aria-hidden="true"></span><span>General process information</span></span>
+            <span class="chip"><span class="dot" aria-hidden="true"></span><span data-cms="html-49">General process information</span></span>
           </p>
         </header>
         <div class="prp-scene" id="prpScene">
           <div class="prp-stage-col">
             <div class="prp-pin glass" id="prpPin">
-              <span class="chip prp-chip"><span class="dot" aria-hidden="true"></span><span>PRP process · clinic protocol may vary</span></span>
+              <span class="chip prp-chip"><span class="dot" aria-hidden="true"></span><span data-cms="html-50">PRP process · clinic protocol may vary</span></span>
               <div class="prp-photo-stage" id="prpPhotoStage" aria-hidden="true">
-                <figure class="prp-photo-layer is-active" data-stage-image="1"><img src="public/images/scalp-assessment.webp" alt="Illustrative stock photo of a clinician checking a person's scalp with a handheld magnifying device; not Srushti Clinic staff or a Srushti patient." width="1067" height="1600" loading="lazy" decoding="async"><figcaption>Consultation</figcaption></figure>
+                <figure class="prp-photo-layer is-active" data-stage-image="1"><img src="public/images/scalp-assessment.webp" alt="Illustrative stock photo of a clinician checking a person's scalp with a handheld magnifying device; not Srushti Clinic staff or a Srushti patient." width="1067" height="1600" loading="lazy" decoding="async" data-cms-img="img-25"><figcaption>Consultation</figcaption></figure>
                 <div class="prp-photo-layer prp-photo-pair" data-stage-image="2">
-                  <figure class="prp-photo-card prp-photo-card--draw"><img src="public/images/blood-collection.webp" alt="Illustrative stock photo of a clinician collecting a blood sample from a donor's arm; not Srushti Clinic staff or a Srushti patient." width="1600" height="1067" loading="lazy" decoding="async"><figcaption>Blood sample</figcaption></figure>
-                  <figure class="prp-photo-card prp-photo-card--spin"><img src="public/images/centrifuge-samples.webp" alt="Illustrative stock photo of blood sample tubes arranged in a laboratory centrifuge." width="1600" height="1068" loading="lazy" decoding="async"><figcaption>Separation</figcaption></figure>
+                  <figure class="prp-photo-card prp-photo-card--draw"><img src="public/images/blood-collection.webp" alt="Illustrative stock photo of a clinician collecting a blood sample from a donor's arm; not Srushti Clinic staff or a Srushti patient." width="1600" height="1067" loading="lazy" decoding="async" data-cms-img="img-26"><figcaption>Blood sample</figcaption></figure>
+                  <figure class="prp-photo-card prp-photo-card--spin"><img src="public/images/centrifuge-samples.webp" alt="Illustrative stock photo of blood sample tubes arranged in a laboratory centrifuge." width="1600" height="1068" loading="lazy" decoding="async" data-cms-img="img-27"><figcaption>Separation</figcaption></figure>
                 </div>
-                <figure class="prp-photo-layer" data-stage-image="3"><img src="public/images/scalp-treatment.webp" alt="Illustrative stock photo of a clinician performing a dermatology treatment; it does not show Srushti Clinic or its patients." width="1600" height="900" loading="lazy" decoding="async"><figcaption>Scalp application</figcaption></figure>
+                <figure class="prp-photo-layer" data-stage-image="3"><img src="public/images/scalp-treatment.webp" alt="Illustrative stock photo of a clinician performing a dermatology treatment; it does not show Srushti Clinic or its patients." width="1600" height="900" loading="lazy" decoding="async" data-cms-img="img-28"><figcaption>Scalp application</figcaption></figure>
                 <span class="prp-prism" aria-hidden="true"></span>
               </div>
               <div class="prp-stage-meta">
@@ -407,8 +414,8 @@
         </div>
         <div class="prp-foot" data-reveal>
           <p class="prp-note" data-i18n="prp.note">Results vary from person to person. This overview is general information, not a promise of outcome.</p>
-          <p class="note prp-illu">General information only. The clinician decides whether PRP is suitable, explains risks and alternatives, and discusses uncertain outcomes. Images illustrate the process and may not depict this clinic’s protocol.</p>
-          <a class="prp-source" href="https://www.aad.org/public/diseases/hair-loss/treatment/male-pattern-hair-loss-treatment" target="_blank" rel="noopener noreferrer">Read an independent overview of PRP for hair loss ↗</a>
+          <p class="note prp-illu" data-cms="html-51">General information only. The clinician decides whether PRP is suitable, explains risks and alternatives, and discusses uncertain outcomes. Images illustrate the process and may not depict this clinic’s protocol.</p>
+          <a class="prp-source" href="https://www.aad.org/public/diseases/hair-loss/treatment/male-pattern-hair-loss-treatment" target="_blank" rel="noopener noreferrer" data-cms="html-52">Read an independent overview of PRP for hair loss ↗</a>
           <button type="button" class="btn btn-ghost btn-sm" data-book data-concern="prp" data-magnetic><span data-i18n="cta.book">Book appointment</span></button>
         </div>
       </div>
@@ -419,54 +426,18 @@
       <div class="wrap">
         <div class="fol-grid">
           <div class="fol-art glass" data-reveal>
-            <span class="chip fol-chip"><span class="dot" aria-hidden="true"></span><span data-i18n="follicle.chip">Illustration</span></span>
+            <span class="chip fol-chip"><span class="dot" aria-hidden="true"></span><span data-i18n="follicle.chip">3D illustration</span></span>
             <div class="fol-art-inner" id="follicleStage">
-              <svg class="fol-svg" id="folSvg" viewBox="0 0 300 380" role="img" aria-labelledby="folSvgTitle folSvgDesc">
-                <title id="folSvgTitle">Schematic diagram of a hair follicle</title>
-                <desc id="folSvgDesc">A hair shaft passes through the skin surface into the follicle. A sebaceous gland sits beside the upper follicle, the bulb at the base holds the dermal papilla, and tiny blood vessels reach the base. Numbered markers 1 to 5 match the labels beside the drawing.</desc>
-                <!-- tissue field -->
-                <rect x="10" y="84" width="280" height="286" rx="28" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="2 6"/>
-                <!-- skin surface + epidermis band -->
-                <path d="M12 86 C 62 76, 110 94, 160 86 S 248 76, 288 88 L288 112 C 248 100, 212 112, 160 110 S 62 102, 12 112 Z" fill="var(--beige)" fill-opacity=".6"/>
-                <path d="M12 86 C 62 76, 110 94, 160 86 S 248 76, 288 88" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.5"/>
-                <!-- blood vessels at the base -->
-                <g class="fol-vessel">
-                  <path d="M160 332 C 160 344, 152 352, 142 368"/>
-                  <path d="M178 332 C 178 346, 184 354, 192 366"/>
-                  <path d="M152 354 C 146 358, 140 360, 132 360"/>
-                  <path d="M184 356 C 190 360, 196 360, 202 356"/>
-                </g>
-                <!-- follicle outer sheath -->
-                <path d="M152 90 C 150 150, 144 214, 136 270 C 131 306, 146 340, 170 340 C 195 340, 211 310, 203 272 C 194 220, 186 152, 180 90 Z" fill="var(--sky)" fill-opacity=".4" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6"/>
-                <!-- inner root sheath -->
-                <path d="M158 102 C 156 160, 150 220, 146 272 C 143 298, 154 320, 169 320 C 185 320, 196 300, 192 274 C 186 222, 180 160, 174 102" fill="none" stroke="currentColor" stroke-opacity=".34" stroke-width="1.2" stroke-dasharray="3 4"/>
-                <!-- bulb + dermal papilla -->
-                <ellipse cx="169" cy="302" rx="29" ry="31" fill="var(--beige)" fill-opacity=".55"/>
-                <ellipse class="fol-papilla" cx="169" cy="314" rx="13" ry="15"/>
-                <path d="M161 316 C 164 308, 172 308, 176 316" fill="none" class="fol-vessel"/>
-                <!-- hair shaft -->
-                <path d="M136 14 C 148 36, 158 60, 163 96 C 167 150, 164 214, 162 266" fill="none" stroke="currentColor" stroke-opacity=".8" stroke-width="5.5" stroke-linecap="round"/>
-                <path d="M143 18 C 153 38, 162 62, 167 96 C 171 150, 168 210, 166 256" fill="none" stroke="var(--gold)" stroke-opacity=".85" stroke-width="1.6" stroke-linecap="round"/>
-                <!-- sebaceous gland -->
-                <path d="M184 132 C 204 116, 234 122, 240 146 C 245 168, 228 186, 204 182 C 192 180, 184 168, 180 156 Z" fill="var(--beige)" stroke="currentColor" stroke-opacity=".6" stroke-width="1.5"/>
-                <circle cx="206" cy="146" r="9" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
-                <circle cx="222" cy="156" r="8" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
-                <circle cx="205" cy="166" r="6.5" fill="var(--gold)" fill-opacity=".34" stroke="currentColor" stroke-opacity=".3"/>
-                <!-- leader lines -->
-                <g fill="none" stroke="currentColor" stroke-opacity=".42" stroke-width="1" stroke-dasharray="2 3">
-                  <path d="M124 36 L 145 40"/>
-                  <path d="M240 142 L 236 146"/>
-                  <path d="M108 212 L 142 227"/>
-                  <path d="M120 320 L 154 317"/>
-                  <path d="M96 360 L 137 362"/>
-                </g>
-                <!-- numbered markers -->
+              <svg class="fol-svg" id="folSvg" viewBox="0 0 560 620" role="img" aria-labelledby="folSvgTitle folSvgDesc">
+                <title id="folSvgTitle">Illustrative 3D model of a hair follicle</title>
+                <desc id="folSvgDesc">Stylised 3D cut-away model of a block of skin: a brown hair shaft rises from a follicle, whose pale bulb sits at the base beside a yellow sebaceous gland and red and blue blood vessels. Numbered markers 1 to 5 match the labels beside the model. Illustration only, not a medical image.</desc>
+                <image id="folSvgImg" href="public/images/follicle-3d.webp" x="0" y="0" width="560" height="620" preserveAspectRatio="xMidYMid meet"/>
                 <g>
-                  <circle class="fol-dot" cx="112" cy="34" r="11"/><text class="fol-dot-t" x="112" y="34">1</text>
-                  <circle class="fol-dot" cx="252" cy="140" r="11"/><text class="fol-dot-t" x="252" y="140">2</text>
-                  <circle class="fol-dot" cx="96" cy="212" r="11"/><text class="fol-dot-t" x="96" y="212">3</text>
-                  <circle class="fol-dot" cx="108" cy="320" r="11"/><text class="fol-dot-t" x="108" y="320">4</text>
-                  <circle class="fol-dot" cx="84" cy="360" r="11"/><text class="fol-dot-t" x="84" y="360">5</text>
+                  <circle class="fol-dot" cx="275.9" cy="212.7" r="15"/><text class="fol-dot-t" x="275.9" y="212.7">1</text>
+                  <circle class="fol-dot" cx="172.9" cy="417.2" r="15"/><text class="fol-dot-t" x="172.9" y="417.2">2</text>
+                  <circle class="fol-dot" cx="192" cy="464.6" r="15"/><text class="fol-dot-t" x="192" y="464.6">3</text>
+                  <circle class="fol-dot" cx="221.1" cy="501.9" r="15"/><text class="fol-dot-t" x="221.1" y="501.9">4</text>
+                  <circle class="fol-dot" cx="172.9" cy="513.1" r="15"/><text class="fol-dot-t" x="172.9" y="513.1">5</text>
                 </g>
               </svg>
               <canvas class="fol-canvas" id="folCanvas" hidden></canvas>
@@ -486,13 +457,13 @@
             <ol class="fol-labels" id="follicleLabels"></ol>
             <figure class="fol-real" data-tilt>
               <div class="fol-real-media">
-                <img src="public/images/scalp-hair-real.webp" alt="Illustrative stock photo: a real close-up of hands parting dark hair to show the scalp and hair roots. Not a Srushti Clinic patient and not a medical diagnosis." width="1200" height="900" loading="lazy" decoding="async">
-                <span class="gal-tag">Real photo · illustrative stock</span>
+                <img src="public/images/scalp-hair-real.webp" alt="Illustrative stock photo: a real close-up of hands parting dark hair to show the scalp and hair roots. Not a Srushti Clinic patient and not a medical diagnosis." width="1200" height="900" loading="lazy" decoding="async" data-cms-img="img-29">
+                <span class="gal-tag" data-cms="html-53">Real photo · illustrative stock</span>
                 <span class="gal-glare" aria-hidden="true"></span>
               </div>
               <figcaption class="fol-real-cap">
-                <strong>Real scalp &amp; hair example</strong>
-                <span class="note">A stock photograph of a real scalp and hair roots, shown for illustration only. It is not a Srushti Clinic patient, a clinical image from this clinic, or a diagnosis.</span>
+                <strong data-cms="html-54">Real scalp &amp; hair example</strong>
+                <span class="note" data-cms="html-55">A stock photograph of a real scalp and hair roots, shown for illustration only. It is not a Srushti Clinic patient, a clinical image from this clinic, or a diagnosis.</span>
               </figcaption>
             </figure>
           </div>
@@ -504,13 +475,13 @@
     <section class="section hs-section" id="hair-science" aria-labelledby="hs-title">
       <div class="wrap">
         <div class="hs-banner glass" data-reveal>
-          <img class="hs-bg-img" src="public/images/hair-care-wash.webp" alt="Illustrative stock photo of a person receiving a hair wash at a salon." width="1600" height="2400" loading="lazy" decoding="async">
+          <img class="hs-bg-img" src="public/images/hair-care-wash.webp" alt="Illustrative stock photo of a person receiving a hair wash at a salon." width="1600" height="2400" loading="lazy" decoding="async" data-cms-img="img-30">
           <div class="hs-banner-copy">
-            <p class="eyebrow"><span class="eyebrow-num">SC</span><span>PRP &amp; Follicle Science</span></p>
-            <h2 id="hs-title">How healthy hair begins <em>at the root</em></h2>
-            <p class="hs-lead">Platelet-Rich Plasma uses your body&rsquo;s own concentrated growth factors to support scalp vitality, calm inflammation, and encourage stronger, thicker strands over time.</p>
+            <p class="eyebrow"><span class="eyebrow-num" data-cms="html-56">SC</span><span data-cms="html-57">PRP &amp; Follicle Science</span></p>
+            <h2 id="hs-title"><span data-cms="html-103">How healthy hair begins</span> <em data-cms="html-58">at the root</em></h2>
+            <p class="hs-lead" data-cms="html-59">Platelet-Rich Plasma uses your body&rsquo;s own concentrated growth factors to support scalp vitality, calm inflammation, and encourage stronger, thicker strands over time.</p>
             <div class="hs-actions">
-              <button type="button" class="btn btn-primary" data-book data-magnetic><span>Book scalp consultation</span></button>
+              <button type="button" class="btn btn-primary" data-book data-magnetic><span data-cms="html-60">Book scalp consultation</span></button>
             </div>
           </div>
         </div>
@@ -518,11 +489,11 @@
         <div class="hs-lab">
           <div class="hs-cycle glass" data-reveal>
             <div class="hs-cycle-head">
-              <p class="eyebrow"><span class="eyebrow-num">04</span><span>Hair Growth Cycle</span></p>
+              <p class="eyebrow"><span class="eyebrow-num">04</span><span data-cms="html-61">Hair Growth Cycle</span></p>
               <div class="hs-tabs" role="tablist" aria-label="Hair growth cycle phases">
-                <button type="button" class="hs-tab is-active" role="tab" aria-selected="true" data-hs-phase="anagen">Anagen · Growth</button>
-                <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="catagen">Catagen · Transition</button>
-                <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="telogen">Telogen · Renewal</button>
+                <button type="button" class="hs-tab is-active" role="tab" aria-selected="true" data-hs-phase="anagen" data-cms="html-62">Anagen · Growth</button>
+                <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="catagen" data-cms="html-63">Catagen · Transition</button>
+                <button type="button" class="hs-tab" role="tab" aria-selected="false" data-hs-phase="telogen" data-cms="html-64">Telogen · Renewal</button>
               </div>
             </div>
             <div class="hs-progress" aria-hidden="true"><span class="hs-progress-bar" id="hsBar"></span></div>
@@ -534,7 +505,7 @@
 
           <!-- Interactive 3D serum dropper: drag to rotate; static SVG fallback when WebGL is off or motion is reduced -->
           <figure class="hs-object glass" id="dropperCard" data-reveal style="--d:120ms">
-            <span class="chip hs-object-chip"><span class="dot" aria-hidden="true"></span><span>Illustrative 3D</span></span>
+            <span class="chip hs-object-chip"><span class="dot" aria-hidden="true"></span><span data-cms="html-65">Illustrative 3D</span></span>
             <div class="hs-object-stage" id="dropperStage">
               <svg class="hs-object-fallback" id="dropperFallback" viewBox="0 0 160 220" role="img" aria-label="Illustration of a glass serum dropper with a gold collar and navy bulb">
                 <defs>
@@ -554,25 +525,25 @@
               </svg>
               <canvas id="dropperCanvas" hidden aria-label="Interactive 3D illustration of a serum dropper. Drag or use the arrow keys to rotate."></canvas>
             </div>
-            <figcaption class="hs-object-cap"><span>Serum dropper</span><span class="note">Drag to rotate · illustrative object, not a medical device</span></figcaption>
+            <figcaption class="hs-object-cap"><span data-cms="html-66">Serum dropper</span><span class="note" data-cms="html-67">Drag to rotate · illustrative object, not a medical device</span></figcaption>
           </figure>
         </div>
 
         <div class="hs-pillars">
           <article class="hs-pillar glass" data-reveal>
             <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
-            <h3>Autologous &amp; Natural</h3>
-            <p>Prepared from a small sample of your own blood with no foreign synthetic fillers, designed to work harmoniously with your scalp.</p>
+            <h3 data-cms="html-68">Autologous &amp; Natural</h3>
+            <p data-cms="html-69">Prepared from a small sample of your own blood with no foreign synthetic fillers, designed to work harmoniously with your scalp.</p>
           </article>
           <article class="hs-pillar glass" data-reveal style="--d:80ms">
             <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
-            <h3>Doctor-Led Protocol</h3>
-            <p>Every session follows a calm, hygienic in-clinic protocol guided personally by Dr. Sejal More based on your scalp evaluation.</p>
+            <h3 data-cms="html-70">Doctor-Led Protocol</h3>
+            <p data-cms="html-71">Every session follows a calm, hygienic in-clinic protocol guided personally by Dr. Sejal More based on your scalp evaluation.</p>
           </article>
           <article class="hs-pillar glass" data-reveal style="--d:160ms">
             <span class="hs-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-            <h3>Gradual, Visible Care</h3>
-            <p>Hair cycles take patience. Progress is tracked calmly across planned follow-up sittings focused on reduced shedding and strand strength.</p>
+            <h3 data-cms="html-72">Gradual, Visible Care</h3>
+            <p data-cms="html-73">Hair cycles take patience. Progress is tracked calmly across planned follow-up sittings focused on reduced shedding and strand strength.</p>
           </article>
         </div>
       </div>
@@ -606,9 +577,9 @@
             </div>
             <div class="plan-meta">
               <h3 data-i18n="clinic.floorplan">Floor plan</h3>
-              <span class="chip"><span class="dot" aria-hidden="true"></span><span data-i18n="clinic.floorplanChip">Illustrative · 3D hologram preview</span></span>
+              <span class="chip"><span class="dot" aria-hidden="true"></span><span data-i18n="clinic.floorplanChip">Illustrative 3D model · not the clinic layout</span></span>
             </div>
-            <p class="note holo-note" id="holoNote" data-i18n="clinic.holoNote">Warm-up hologram of a sample layout — the real floor plan will replace it.</p>
+            <p class="note holo-note" id="holoNote" data-i18n="clinic.holoNote">Stylised 3D clinic model for illustration only — not Srushti Clinic’s actual floor plan. The real plan will be shared when ready.</p>
           </article>
           <article class="visit-card glass" data-reveal style="--d:100ms">
             <h3 data-i18n="clinic.visit">Visit information</h3>
@@ -617,7 +588,7 @@
           <div class="clinic-gallery-wrap">
             <div class="gal-head" data-reveal>
               <h3 data-i18n="clinic.gallery">A first look</h3>
-              <span class="note">Illustrative stock photos · not Srushti Clinic. Tilt a card to explore in 3D.</span>
+              <span class="note" data-cms="html-74">Illustrative stock photos · not Srushti Clinic. Tilt a card to explore in 3D.</span>
             </div>
             <div class="gal-grid gal-grid--depth" id="clinicGallery"></div>
           </div>
@@ -663,11 +634,11 @@
           </div>
           <div class="cal-card glass" data-reveal style="--d:120ms">
             <div class="cal-top">
-              <p class="cal-title" id="calTitle">Clinic diary preview</p>
-              <span class="chip"><span class="dot" aria-hidden="true"></span><span id="calMode">Consultation requests · OPD 6–10 PM</span></span>
+              <p class="cal-title" id="calTitle" data-cms="html-75">Clinic diary preview</p>
+              <span class="chip"><span class="dot" aria-hidden="true"></span><span id="calMode" data-cms="html-76">Consultation requests · OPD 6–10 PM</span></span>
             </div>
             <div class="cal-days" id="calGrid" role="list"></div>
-            <p class="cal-note" id="calNote">Share when you are available. The clinic will check its diary and arrange an open consultation time.</p>
+            <p class="cal-note" id="calNote" data-cms="html-77">Share when you are available. The clinic will check its diary and arrange an open consultation time.</p>
             <button type="button" class="btn btn-ghost" data-book data-magnetic><span data-i18n="cta.openBooking">Start a booking request</span></button>
           </div>
         </div>
@@ -682,7 +653,7 @@
           <h2 id="contact-title" data-i18n="contact.title">Contact and visit</h2>
         </header>
         <div class="contact-grid" id="contactGrid"></div>
-        <a class="google-profile-link" id="googleBusinessLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Google Business Profile <span aria-hidden="true">↗</span></a>
+        <a class="google-profile-link" id="googleBusinessLink" href="#" target="_blank" rel="noopener noreferrer" hidden><span data-cms="html-104">Google Business Profile</span> <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -691,16 +662,16 @@
       <span class="glow-aura" aria-hidden="true"></span>
       <div class="wrap glow-inner">
         <div class="glow-copy" data-reveal>
-          <p class="glow-eyebrow"><span>Srushti Clinic</span> · Dr. Sejal More, BAMS</p>
-          <h2 id="glowTitle">Come with a question.<br><em>Leave with a plan.</em></h2>
-          <p class="glow-lead">Share when you are generally free. The clinic checks its diary for an open consultation and confirms on WhatsApp.</p>
+          <p class="glow-eyebrow"><span data-cms="html-78">Srushti Clinic</span> <span data-cms="html-105">· Dr. Sejal More, BAMS</span></p>
+          <h2 id="glowTitle"><span data-cms="html-106">Come with a question.</span><br><em data-cms="html-79">Leave with a plan.</em></h2>
+          <p class="glow-lead" data-cms="html-80">Share when you are generally free. The clinic checks its diary for an open consultation and confirms on WhatsApp.</p>
           <div class="glow-actions">
-            <button type="button" class="btn btn-primary glow-book" data-book data-magnetic>Book appointment</button>
-            <a class="btn glow-call" href="tel:+918421441704">Call +91 84214 41704</a>
+            <button type="button" class="btn btn-primary glow-book" data-book data-magnetic data-cms="html-81">Book appointment</button>
+            <a class="btn glow-call" href="tel:+918421441704" data-cms="html-82">Call +91 84214 41704</a>
           </div>
         </div>
         <div class="glow-lights" data-reveal style="--d:120ms">
-          <p class="glow-light-label">Your light: <strong id="glowLightName">Moon</strong></p>
+          <p class="glow-light-label"><span data-cms="html-107">Your light:</span> <strong id="glowLightName" data-cms="html-83">Moon</strong></p>
           <div class="glow-bars" role="group" aria-label="Choose a light">
             <button type="button" class="glow-bar" data-light-btn="golden" aria-pressed="false" aria-label="Golden light" style="--bar-h:74%;--i:0"><span></span></button>
             <button type="button" class="glow-bar" data-light-btn="rose" aria-pressed="false" aria-label="Rose light" style="--bar-h:86%;--i:1"><span></span></button>
@@ -708,7 +679,7 @@
             <button type="button" class="glow-bar" data-light-btn="moon" aria-pressed="true" aria-label="Moon light" style="--bar-h:100%;--i:3"><span></span></button>
             <button type="button" class="glow-bar" data-light-btn="sage" aria-pressed="false" aria-label="Sage light" style="--bar-h:82%;--i:4"><span></span></button>
           </div>
-          <p class="glow-light-note">Tap a light — your choice carries across this page.</p>
+          <p class="glow-light-note" data-cms="html-84">Tap a light — your choice carries across this page.</p>
         </div>
       </div>
     </section>
@@ -719,8 +690,8 @@
     <div class="wrap">
       <div class="foot-top">
         <div>
-          <p class="foot-brand">Srushti <em>Clinic</em></p>
-          <p class="foot-tag"><span data-i18n="footer.tagline">Hair restoration and consultation</span> · Dr. Sejal More, BAMS</p>
+          <p class="foot-brand"><span data-cms="html-108">Srushti</span> <em data-cms="html-85">Clinic</em></p>
+          <p class="foot-tag"><span data-i18n="footer.tagline">Hair restoration and consultation</span> <span data-cms="html-109">· Dr. Sejal More, BAMS</span></p>
         </div>
         <nav class="foot-nav" aria-label="Footer">
           <a href="#top" data-profile-open aria-controls="doctorProfileDialog" data-i18n="nav.about">About</a>
@@ -734,7 +705,7 @@
         </nav>
       </div>
       <div class="foot-bottom">
-        <p>© <span id="year">2026</span> Srushti Clinic. <span data-i18n="footer.rights">All rights reserved.</span></p>
+        <p>© <span id="year">2026</span> <span data-cms="html-110">Srushti Clinic.</span> <span data-i18n="footer.rights">All rights reserved.</span></p>
         <div class="foot-disclaimer">
           <p data-i18n="footer.disclaimer">General information only — not a substitute for a consultation. Results vary from person to person.</p>
           <p data-i18n="footer.note">Items marked [[…]] await verified details from the clinic.</p>
@@ -834,7 +805,7 @@
       </header>
       <p class="note bk-desc" id="bkDesc" data-i18n="booking.copy">Share when you are generally available. The clinic will check its diary and contact you with an open consultation time.</p>
       <div class="bk-progress" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-      <p class="note bk-stepof" id="bkStepOf" aria-live="polite">Step 1 of 4</p>
+      <p class="note bk-stepof" id="bkStepOf" aria-live="polite" data-cms="html-86">Step 1 of 4</p>
 
       <form id="bkForm" novalidate>
         <fieldset class="bk-step" data-step="1">
@@ -902,26 +873,26 @@
     <div class="profile-shell">
       <button type="button" class="icon-btn profile-close" id="doctorProfileClose" aria-label="Close doctor profile">×</button>
       <div class="profile-layout">
-        <div class="profile-photo-wrap"><img id="doctorProfilePhoto" src="public/images/dr-sejal-profile.webp" alt="Dr. Sejal More, in the portrait supplied by the clinic owner." width="1169" height="1280" loading="lazy" decoding="async"></div>
+        <div class="profile-photo-wrap"><img id="doctorProfilePhoto" src="public/images/dr-sejal-profile.webp" alt="Dr. Sejal More, in the portrait supplied by the clinic owner." width="1169" height="1280" loading="lazy" decoding="async" data-cms-img="img-31"></div>
         <div class="profile-copy">
-          <p class="eyebrow"><span class="eyebrow-num">DR</span><span>About the doctor</span></p>
-          <h2 id="doctorProfileName">Dr. Sejal More</h2>
+          <p class="eyebrow"><span class="eyebrow-num" data-cms="html-87">DR</span><span data-cms="html-88">About the doctor</span></p>
+          <h2 id="doctorProfileName" data-cms="html-89">Dr. Sejal More</h2>
           <p class="profile-degree" id="doctorProfileDegreeLine"></p>
           <section class="profile-about-card" id="doctorProfileStoryBlock" hidden>
-            <p class="profile-about-label">About the doctor</p>
+            <p class="profile-about-label" data-cms="html-90">About the doctor</p>
             <p class="profile-bio" id="doctorProfileBio"></p>
           </section>
-          <section class="profile-detail profile-approach" id="doctorProfileApproachBlock" hidden><h3>Care approach</h3><p id="doctorProfileApproach"></p></section>
-          <p class="profile-empty-note" id="doctorProfileEmptyNote" hidden>More verified background details will appear here when the clinic adds them. Contact the clinic if you need further information.</p>
+          <section class="profile-detail profile-approach" id="doctorProfileApproachBlock" hidden><h3 data-cms="html-91">Care approach</h3><p id="doctorProfileApproach"></p></section>
+          <p class="profile-empty-note" id="doctorProfileEmptyNote" hidden data-cms="html-92">More verified background details will appear here when the clinic adds them. Contact the clinic if you need further information.</p>
           <dl class="profile-facts">
-            <div id="doctorProfileDegreeFact" hidden><dt>Degree</dt><dd id="doctorProfileDegree"></dd></div>
-            <div id="doctorProfileSpecialtyFact" hidden><dt>Specialisation</dt><dd id="doctorProfileSpecialization"></dd></div>
-            <div id="doctorProfileExperienceFact" hidden><dt>Experience</dt><dd id="doctorProfileExperience"></dd></div>
+            <div id="doctorProfileDegreeFact" hidden><dt data-cms="html-93">Degree</dt><dd id="doctorProfileDegree"></dd></div>
+            <div id="doctorProfileSpecialtyFact" hidden><dt data-cms="html-94">Specialisation</dt><dd id="doctorProfileSpecialization"></dd></div>
+            <div id="doctorProfileExperienceFact" hidden><dt data-cms="html-95">Experience</dt><dd id="doctorProfileExperience"></dd></div>
           </dl>
-          <section class="profile-detail" id="doctorProfileQualificationsBlock" hidden><h3>Qualifications</h3><p id="doctorProfileQualifications"></p></section>
-          <section class="profile-detail" id="doctorProfileFocusBlock" hidden><h3>Areas of focus</h3><p id="doctorProfileFocusAreas"></p></section>
-          <button type="button" class="btn btn-primary" id="doctorProfileBook">Request a consultation <span aria-hidden="true">→</span></button>
-          <p class="profile-note">For medical questions, please speak directly with the clinic.</p>
+          <section class="profile-detail" id="doctorProfileQualificationsBlock" hidden><h3 data-cms="html-96">Qualifications</h3><p id="doctorProfileQualifications"></p></section>
+          <section class="profile-detail" id="doctorProfileFocusBlock" hidden><h3 data-cms="html-97">Areas of focus</h3><p id="doctorProfileFocusAreas"></p></section>
+          <button type="button" class="btn btn-primary" id="doctorProfileBook"><span data-cms="html-111">Request a consultation</span> <span aria-hidden="true">→</span></button>
+          <p class="profile-note" data-cms="html-98">For medical questions, please speak directly with the clinic.</p>
         </div>
       </div>
     </div>
@@ -930,16 +901,24 @@
   <!-- ============ SEO: LocalBusiness / MedicalClinic structured data (filled with verified fields only) ============ -->
   <script type="application/ld+json" id="ldJson">{}</script>
 
-  <script src="js/config.js"></script>
-  <script src="js/i18n.js"></script>
-  <script src="js/i18n-extra.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="js/config.js?v=content-cms-20261229"></script>
+  <script src="js/i18n.js?v=content-cms-20261229"></script>
+  <script src="js/i18n-extra.js?v=content-cms-20261229"></script>
+  <script src="js/cms.js?v=content-cms-20261229"></script>
   <script src="js/theme.js"></script>
-  <script src="js/content.js"></script>
+  <script src="js/content.js?v=content-cms-20261229"></script>
   <script src="js/gl.js"></script>
   <script src="js/api.js"></script>
   <script src="js/fx.js"></script>
-  <script src="js/loader-shell.js?v=stethoscope-loader-20261228"></script>
-  <script src="js/three-loader.js"></script>
+  <script src="js/loader-shell.js?v=visuals-20261229"></script>
   <script src="js/hero-points.js"></script>
   <script>
     (function () {
@@ -976,8 +955,9 @@
             t.setAttribute('aria-selected', active ? 'true' : 'false');
           });
           bar.style.width = item.w;
-          if (titleEl) titleEl.textContent = item.title;
-          if (textEl) textEl.textContent = item.text;
+          var cms = window.CS && window.CS.cms;
+          if (titleEl) titleEl.textContent = cms ? cms.text('hs.' + key + '.title', item.title) : item.title;
+          if (textEl) textEl.textContent = cms ? cms.text('hs.' + key + '.text', item.text) : item.text;
         });
       });
     })();
@@ -988,13 +968,13 @@
   <script src="js/chat.js?v=voice-receptionist-20261227"></script>
   <button type="button" class="kt-sound-btn" id="ktSoundBtn" aria-pressed="false" aria-label="Toggle ambient clinic music">
     <span class="kt-eq" aria-hidden="true"><span></span><span></span><span></span></span>
-    <span class="kt-sound-lbl">Sound</span>
+    <span class="kt-sound-lbl" data-cms="html-99">Sound</span>
   </button>
   <script src="js/main.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/kinetic.js?v=kinetic-20261228"></script>
   <script src="js/dropper3d.js?v=serum-dropper-20261228"></script>
   <script src="js/visuals.js?v=licensed-visuals-20261228"></script>
-  <script src="js/cinema.js?v=scroll-cinema-20261228"></script>
+  <script src="js/cinema.js?v=content-cms-20261229"></script>
 </body>
 </html>

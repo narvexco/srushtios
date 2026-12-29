@@ -6,7 +6,7 @@ const slots = require('./slots');
 const wa = require('./whatsapp');
 const automation = require('./automation');
 
-const STATUSES = ['new', 'confirmed', 'visited', 'follow_up', 'closed', 'cancelled', 'no_show'];
+const STATUSES = ['new', 'confirmed', 'in_consult', 'visited', 'follow_up', 'closed', 'cancelled', 'no_show'];
 const CONCERNS = ['hair', 'prp', 'other'];
 
 function cleanPhone(raw) {
@@ -72,6 +72,11 @@ async function createAppointment(input) {
     return { ok: false, code: check.code, message: messages[check.code] || 'That slot is not available.', info: check.info };
   }
 
+  /* When the clinic turns on WhatsApp auto-confirm and Cloud API + approved template are ready,
+     a booking request becomes a confirmed appointment immediately. */
+  const autoConfirm = requestType === 'appointment' && wa.autoConfirmReady();
+  const initialStatus = autoConfirm ? 'confirmed' : 'new';
+
   let result;
   try {
     result = tx(() => {
@@ -86,7 +91,7 @@ async function createAppointment(input) {
       const ref = makeRef(date);
       const r = db.prepare(
         'INSERT INTO appointments(ref, patient_id, name, phone, concern, date, time, request_type, availability, status, source, notes, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-      ).run(ref, patient.id, name, phone, concern, date, time, requestType, availability, 'new', source, String(input.notes || '').slice(0, 500), now, now);
+      ).run(ref, patient.id, name, phone, concern, date, time, requestType, availability, initialStatus, source, String(input.notes || '').slice(0, 500), now, now);
       const apptId = Number(r.lastInsertRowid);
       db.prepare('INSERT INTO consents(patient_id, appointment_id, version, text, ip, created_at) VALUES(?,?,?,?,?,?)')
         .run(patient.id, apptId, 'v1', 'Patient agreed to be contacted about this request and accepted the privacy policy.', String(input.ip || '').slice(0, 64), now);
@@ -103,13 +108,23 @@ async function createAppointment(input) {
 
   const a = result.appt;
   void automation.publish('appointment.created', { appointment: automation.appointmentData(a) });
-  const pretty = requestType === 'availability' ? availability : slots.prettyDate(date, 'en-IN') + ' at ' + timeLabel(time);
+  const prettyDate = requestType === 'availability' ? '' : slots.prettyDate(date, 'en-IN');
+  const prettyTime = requestType === 'availability' ? '' : timeLabel(time);
+  const pretty = requestType === 'availability' ? availability : prettyDate + ' at ' + prettyTime;
   const notifications = [];
-  /* patient acknowledgement (never says confirmed) */
-  notifications.push(await wa.notify({
-    appointmentId: a.id, template: requestType === 'availability' ? 'consultation_request_received' : 'appointment_received', recipient: phone,
-    params: [a.name, a.ref, pretty]
-  }));
+  if (autoConfirm) {
+    logAudit(input.actor || 'public', 'appointment.auto_confirm', 'appointment', a.ref, 'WhatsApp auto-confirm', input.ip);
+    notifications.push(await wa.notify({
+      appointmentId: a.id, template: 'appointment_confirmed', recipient: phone,
+      params: [a.name, prettyDate, prettyTime, a.ref]
+    }));
+  } else {
+    /* patient acknowledgement (never says confirmed) */
+    notifications.push(await wa.notify({
+      appointmentId: a.id, template: requestType === 'availability' ? 'consultation_request_received' : 'appointment_received', recipient: phone,
+      params: [a.name, a.ref, pretty]
+    }));
+  }
   /* Doctor alert is queued for review and sent through Cloud API once its approved template and recipient are configured. */
   const doctorNotify = getSetting('notify_doctor', '1') !== '0';
   if (doctorNotify) {
@@ -154,12 +169,17 @@ function stats() {
   const today = slots.istNow().date;
   const one = (sql, ...args) => { const r = db.prepare(sql).get(...args); return r ? r.c : 0; };
   const totalSlots = (() => { const d = slots.dayInfo(today, { skipNext: true }); return d.closed ? 0 : d.slots.length; })();
+  const ago = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 30); return d.toISOString().slice(0, 10); })();
   return {
     today,
     todayTotal: one('SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND status != ?', today, 'cancelled'),
     todayNew: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND status = 'new'", today),
     todayConfirmed: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND request_type = 'appointment' AND status = 'confirmed'", today),
     todayVisited: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND request_type = 'appointment' AND status = 'visited'", today),
+    todayInConsult: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND request_type = 'appointment' AND status = 'in_consult'", today),
+    todayWaiting: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND request_type = 'appointment' AND status IN ('confirmed','in_consult')", today),
+    noShow30: one("SELECT COUNT(*) AS c FROM appointments WHERE request_type = 'appointment' AND status = 'no_show' AND date >= ? AND date <= ?", ago, today),
+    total30: one("SELECT COUNT(*) AS c FROM appointments WHERE request_type = 'appointment' AND status NOT IN ('cancelled') AND date >= ? AND date <= ?", ago, today),
     todayFollowUp: one("SELECT COUNT(*) AS c FROM appointments WHERE date = ? AND request_type = 'appointment' AND status = 'follow_up'", today),
     todayFree: one('SELECT COUNT(*) AS c FROM appointments WHERE 1=0') || (() => { const d = slots.dayInfo(today, { skipNext: true }); return d.closed ? 0 : d.slots.filter((s) => s.available).length; })(),
     todayCapacity: totalSlots,

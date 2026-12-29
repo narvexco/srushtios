@@ -1,30 +1,95 @@
-# WhatsApp appointment automation
+# WhatsApp automation (CRM-managed)
 
-The app's WhatsApp flow is ready to collect patient enquiries, ask for contact consent, and save a single `new` (pending) request to the CRM. The doctor alert is queued in the CRM outbox and is sent automatically only after Meta Cloud API is configured and the doctor alert template is approved. A request is never marked confirmed by the bot.
+The CRM can send appointment acknowledgements, confirmations and reminders through the **Meta WhatsApp Cloud API**, and can also run without credentials using the local **outbox** (`wa.me` drafts). Credentials and message templates are managed from **Admin → Settings → WhatsApp connection** (or with server environment variables, which always take precedence).
 
-## Meta setup
+## How the clinic flow works
 
-1. Create a Meta Business app, add the WhatsApp product, and connect the clinic's WhatsApp Business phone number. A phone number alone cannot receive webhooks or send Cloud API messages.
-2. In WhatsApp Manager, submit the following Utility template named `doctor_new_booking`, in language `en` (or set `WHATSAPP_TEMPLATE_LANG` to the exact language code Meta approves):
+1. A visitor books on the website, through the chat assistant, or by messaging the clinic WhatsApp number.
+2. The request is saved in the CRM (`status: new`) and a patient acknowledgement is created (`appointment_received` or `consultation_request_received`).
+3. **Auto-confirm (optional):** when *Auto-confirm new website bookings* is on, Cloud API is configured, and `appointment_confirmed` is approved, a slot booking is saved directly as `confirmed` and the patient gets `appointment_confirmed` (`{{1}}` name, `{{2}}` date, `{{3}}` time, `{{4}}` reference) instead of the "received" acknowledgement. The doctor alert (`doctor_new_booking`) is still queued/sent. Consultation/availability requests are never auto-confirmed.
+4. **Reminders:** a server timer checks every minute for confirmed appointments due in 24 h (`appointment_reminder_24h`) and 2 h (`appointment_reminder_2h`). Turn reminders off in the CRM panel or set `wa_reminders=0`.
+5. **Doctor alert:** `doctor_new_booking` is the only clinic-directed template. Its recipient is the *Doctor alert number* in the CRM (or `WHATSAPP_DOCTOR_NUMBER`).
+6. **Inbound WhatsApp messages** are verified by Meta's `X-Hub-Signature-256` signature, stored in the CRM Inbox under `wa:<number>`, and answered by the chat assistant inside WhatsApp's 24-hour service window.
 
-   `New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.`
+## Delivery modes
 
-3. Add these server environment variables through the hosting provider's encrypted environment settings. Do not commit them or paste them into chat:
+| Mode | When | Behaviour |
+| --- | --- | --- |
+| `outbox` | No access token + phone number ID (default) | Every notification is queued in *Campaigns → Outbox* with a `wa.me` link. Nothing is marked sent until staff open the draft and confirm. |
+| `cloud` | Token + phone number ID present | Approved templates are sent through `graph.facebook.com/<version>/<phone-number-id>/messages`. Failures fall back to the outbox draft with an error note. |
 
-   - `WHATSAPP_TOKEN` — Meta system-user access token
-   - `WHATSAPP_PHONE_NUMBER_ID` — the connected sender phone-number ID
-   - `WHATSAPP_APP_SECRET` — app secret used to verify signed webhooks
-   - `WHATSAPP_VERIFY_TOKEN` — a long random value you choose for webhook verification
-   - `WHATSAPP_TEMPLATE_LANG` — optional; defaults to `en`
+## Connect the clinic number (Meta setup)
 
-4. Set the Meta webhook callback URL to `https://YOUR-HTTPS-HOST/api/whatsapp/webhook`, enter the same verify token, and subscribe the WhatsApp object to the `messages` field. The server verifies Meta's signature before it accepts incoming messages.
-5. In Admin → Settings → Doctor appointment alerts, confirm the doctor's WhatsApp number and choose **Approved in Meta** only after the exact template above is approved. If the number is also the Cloud API sender, use a separate doctor recipient number.
-6. Send a patient test message to the clinic number. The assistant can collect an availability window, patient name, and explicit consent. The CRM should show a pending WhatsApp request and a doctor alert. The doctor then selects an open slot and confirms it in Admin; only then is a confirmation sent to the patient.
+1. Create/own a **Meta Business** portfolio, create an app with the **WhatsApp** product, and add the clinic's WhatsApp Business phone number (a regular WhatsApp account alone cannot use Cloud API).
+2. Create a **System User** in Meta Business Settings with `whatsapp_business_messaging` and `whatsapp_business_management` permissions and generate a permanent access token.
+3. In **Admin → Settings → WhatsApp connection** enter:
+   - **Meta access token** (stored server-side; never shown again, only masked last 4 characters)
+   - **Phone number ID** and **WhatsApp Business Account ID** (Meta → WhatsApp → API Setup)
+   - **App secret** (Meta app → Settings → Basic) — used only to verify webhook signatures
+   - **Verify token** — press **Generate new token**, copy the one-time value into Meta immediately
+   - **Template language** (default `en`, must match the approved template language code exactly, e.g. `en` or `en_US`)
+   - **Clinic WhatsApp business number** and **Doctor alert number**
+4. In Meta → WhatsApp → Configuration → Webhook:
+   - Callback URL: `https://YOUR-HTTPS-HOST/api/whatsapp/webhook`
+   - Verify token: the value generated in step 3
+   - Subscribe to the `messages` webhook field.
+5. Press **Verify with Meta** in the CRM to confirm the token and phone ID (checks `display_phone_number`, `verified_name`, `quality_rating`).
+6. Send a test confirmation to a staff mobile with **Send test** (uses `appointment_confirmed`).
 
-## Hosting requirement
+Equivalent environment variables (optional; override CRM-stored values and cannot be edited from the UI):
 
-The current Vercel project serves static files. The CRM API is a Node server backed by local SQLite at `data/clinic.db`; that file is not durable serverless storage. Before enabling patient traffic, deploy the Node API with a persistent database (and backups) and route `/api/whatsapp/webhook` to it. Do not point Meta webhooks at the static-only Vercel deployment. The local CRM can be run with `node server.js` for development.
+`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WABA_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_GRAPH_VERSION` (default `v21.0`), `WHATSAPP_DOCTOR_NUMBER`, `CRON_SECRET`.
 
-The `srushti-clinic-crm` Supabase project was created in Mumbai and `supabase/migrations/20261227000000_clinic_crm.sql` was applied successfully. The CRM tables have RLS enabled and no public table policies; only a trusted server-side API should use a Supabase secret key. The local app still uses SQLite, so the Supabase project is not yet connected to the website or WhatsApp webhook. Do not direct patient traffic to it until the API has been moved to Supabase and deployed with its required environment variables.
+Never commit secrets, paste them into chat, or expose them in client-side files. Rotate the token in Meta and save the new one in the CRM (or env) if it leaks.
 
-n8n is not required for this WhatsApp booking flow. It can be added later for optional workflows, but it cannot replace the Meta WhatsApp Cloud API webhook or the CRM's persistent database.
+## Message templates
+
+Create these Utility templates in WhatsApp Manager with matching names, language and body variables. The CRM panel shows each template with its body and variable count; **Save template** updates the wording used for outbox drafts/previews and local approval state, **Sync templates from Meta** pulls real approval statuses and updates the `Approved in Meta` flags.
+
+| Template | Variables |
+| --- | --- |
+| `appointment_received` | `{{1}}` name, `{{2}}` reference, `{{3}}` requested date/time |
+| `consultation_request_received` | `{{1}}` name, `{{2}}` reference, `{{3}}` availability note |
+| `appointment_confirmed` | `{{1}}` name, `{{2}}` date, `{{3}}` time, `{{4}}` reference |
+| `appointment_reminder_24h` | `{{1}}` date, `{{2}}` time, `{{3}}` reference |
+| `appointment_reminder_2h` | `{{1}}` date, `{{2}}` time, `{{3}}` reference |
+| `appointment_rescheduled` | `{{1}}` name, `{{2}}` new date, `{{3}}` new time, `{{4}}` reference |
+| `appointment_cancelled` | `{{1}}` name, `{{2}}` date, `{{3}}` time, `{{4}}` reference |
+| `aftercare_general` | `{{1}}` name |
+| `next_sitting_reminder` | `{{1}}` name, `{{2}}` due date |
+| `feedback_request` | `{{1}}` name |
+| `doctor_new_booking` | `{{1}}` reference, `{{2}}` name, `{{3}}` phone, `{{4}}` concern, `{{5}}` preferred time, `{{6}}` source |
+
+Meta only delivers business-initiated messages using a template it has **approved**; locally ticking "Approved in Meta" does not make an unapproved template deliverable. Templates edited in the CRM are never overwritten by built-in seed text on restart. If the Meta template body changes, edit the CRM copy to match variable order.
+
+Default seeded texts (shortened; full text is in `server/db.js` and the CRM panel):
+- `appointment_confirmed`: `Hi {{1}}, your appointment at Srushti Clinic is confirmed for {{2}} at {{3}}. Your reference is {{4}}. Please arrive 10 minutes early.`
+- `doctor_new_booking`: `New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.`
+
+## Reminder scheduling & serverless hosting
+
+The standalone Node server runs the reminder check every minute. On hosts without a long-running process, schedule a daily (or hourly) HTTP `POST` to:
+
+`https://YOUR-HTTPS-HOST/api/internal/reminders`
+
+with header `x-cron-secret: <CRON_SECRET>`. A signed-in staff session from the same origin is also accepted (used by tests). The endpoint returns `{ ok, scheduled }` where `scheduled` is the number of reminders queued in that run.
+
+## Hosting requirement (important)
+
+The Vercel project currently deployed (`srushtios.vercel.app`) is **static only** — `vercel.json` only configures `outputDirectory`/`cleanUrls`. On that deployment:
+
+- `/api/*` (CRM login, appointments, outbox, website content, WhatsApp webhook) returns 404, so the CRM falls back to its clearly labelled **Sample preview** mode and WhatsApp/website-content edits are not persisted or sent.
+- The Node server uses local SQLite at `data/clinic.db` (ignored by git and `.vercelignore`), which is not durable on serverless platforms.
+- Uploaded website images are stored in `assets/content/` on the server's local disk.
+
+To go live with real bookings, CRM, CMS persistence and WhatsApp automation, host the Node app on a platform with a persistent disk/volume (or wire the existing `srushti-clinic-crm` Supabase project in Mumbai — migration `supabase/migrations/20261227000000_clinic_crm.sql` is applied but the app is not yet connected to it) and point Meta's webhook at that HTTPS host.
+
+## Website content editor (related)
+
+**Admin → Settings → Website content** lets staff edit all public website copy (English/Hindi/Marathi), clinic details, services, gallery images, FAQ, SEO/social text, the evening-clock stages, hair-cycle tabs and every annotated image/alt text. Changes are stored in the `site_content` table via `GET /api/site-content` and applied by `js/cms.js` for every visitor. Uploaded images are validated by magic bytes (PNG/JPG/WebP, ≤ 8 MB) and saved under `assets/content/`. In static preview mode edits stay in browser `localStorage` and can be exported as JSON (`?cms-preview=1` applies the local draft).
+
+## Notes for the current clinic deployment
+
+- Outbox mode is the only zero-credential fallback: all notifications still appear as one-tap `wa.me` drafts.
+- The old "Doctor appointment alerts" settings card remains for backwards compatibility; both it and the new WhatsApp panel edit the same doctor number/approval flags.
+- Do not add automated patient messaging without the patient's consent (the booking form records consent in `consents`) and do not send medical advice or diagnosis through templates.

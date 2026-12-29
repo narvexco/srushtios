@@ -55,6 +55,16 @@ window.CS_CONFIG = {
       approach: '[[CARE_APPROACH — 1–2 lines on how she cares for her patients]]'
     },
 
+    /* Small labels rendered around illustrations (editable from Admin → Settings → Website content). */
+    labels: {
+      meetDoctor: 'Meet the doctor',
+      illustrative: 'Illustrative stock photo',
+      illustrativeVisual: 'Illustrative visual',
+      illustrativeNotClinic: 'Illustrative stock photo — not Srushti Clinic',
+      reviewsEyebrow: 'Reviews',
+      reviewsTitle: 'In patients’ words'
+    },
+
     journey: [
       { labelKey: 'journey.degree', value: '[[DEGREE — e.g. BAMS]]', meta: '[[COLLEGE]] · [[YEAR]]' },
       { labelKey: 'journey.training', value: '[[TRAINING — institution, focus and year]]', meta: '' },

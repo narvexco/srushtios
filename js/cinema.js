@@ -172,13 +172,16 @@
   function setClockStage(index) {
     if (index === clock.active || !clock.sticky) return;
     var stage = CLOCK[index];
+    var cms = win.CS && win.CS.cms;
+    var stageTitle = cms ? cms.text('clock.' + index + '.title', stage.title) : stage.title;
+    var stageDesc = cms ? cms.text('clock.' + index + '.desc', stage.desc) : stage.desc;
     var previous = clock.active;
     clock.active = index;
     clock.sticky.setAttribute('data-clock-stage', String(index));
     if (previous === -1 || reduced) {
       if (clock.time) clock.time.textContent = stage.time;
-      if (clock.title) clock.title.textContent = stage.title;
-      if (clock.desc) clock.desc.textContent = stage.desc;
+      if (clock.title) clock.title.textContent = stageTitle;
+      if (clock.desc) clock.desc.textContent = stageDesc;
       return;
     }
     if (clock.ghost && clock.time) {
@@ -190,11 +193,11 @@
       replay(clock.time, 'is-in');
     }
     if (clock.title) {
-      clock.title.textContent = stage.title;
+      clock.title.textContent = stageTitle;
       replay(clock.title, 'is-in');
     }
     if (clock.desc) {
-      clock.desc.textContent = stage.desc;
+      clock.desc.textContent = stageDesc;
       replay(clock.desc, 'is-in');
     }
   }
@@ -317,6 +320,22 @@
   win.addEventListener('resize', requestUpdate);
   win.addEventListener('load', requestUpdate);
   doc.addEventListener('cs:rendered', requestUpdate);
+  doc.addEventListener('cs:content', function () {
+    /* Website content overrides arrived: re-read the current clock stage and static titles. */
+    var cms = win.CS && win.CS.cms;
+    CLOCK.forEach(function (stage, i) {
+      if (!cms) return;
+      stage.title = cms.text('clock.' + i + '.title', stage.title);
+      stage.desc = cms.text('clock.' + i + '.desc', stage.desc);
+    });
+    if (clock.active !== -1) {
+      var cur = clock.active;
+      clock.active = -1;
+      if (clock.title) clock.title.textContent = CLOCK[cur].title;
+      if (clock.desc) clock.desc.textContent = CLOCK[cur].desc;
+    }
+    requestUpdate();
+  });
   doc.addEventListener('cs:intro-done', requestUpdate);
   doc.addEventListener('cs:loader-done', requestUpdate);
   doc.addEventListener('cs:lenis', requestUpdate);

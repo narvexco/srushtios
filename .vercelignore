@@ -1,6 +1,9 @@
 data/
+.env
+.env.*
 preview/
 assets/source/
+assets/content/
 handoff/
 node_modules/
 *.db
