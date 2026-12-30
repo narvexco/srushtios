@@ -9,6 +9,7 @@
   var mqReduce = win.matchMedia ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
   var reduced = !!(mqReduce && mqReduce.matches);
 
+  function lazyMedia() { return win.CS && win.CS.lazyMedia; }
   function clamp(v, min, max) { return v < min ? min : v > max ? max : v; }
   function toArray(list) { return Array.prototype.slice.call(list || []); }
 
@@ -69,6 +70,12 @@
 
   function setFilmStage(index) {
     if (index === film.active || !film.sticky) return;
+    var lm = lazyMedia();
+    if (lm) {
+      if (film.shots[index]) lm.ensure(film.shots[index]);
+      if (film.shots[index + 1]) lm.ensure(film.shots[index + 1]);
+      if (film.shots[index - 1]) lm.ensure(film.shots[index - 1]);
+    }
     film.active = index;
     film.sticky.setAttribute('data-film-stage', String(index));
     film.sticky.classList.toggle('is-lit', index === 4);
@@ -93,6 +100,13 @@
     setFilmStage(index);
   }
 
+  if (lazyMedia()) {
+    lazyMedia().defer(film.shots, function (img) { return img.closest('[data-film-shot]') === film.shots[0]; });
+    lazyMedia().onNear(film.track, function () {
+      if (film.shots[0]) lazyMedia().ensure(film.shots[0]);
+      if (film.shots[1]) lazyMedia().ensure(film.shots[1]);
+    });
+  }
   setFilmStage(0);
 
   /* ======================================================================
@@ -246,6 +260,12 @@
 
   function setSixStage(index) {
     if (index === six.active) return;
+    var lm = lazyMedia();
+    if (lm) {
+      lm.ensureWhere(six.imgs, 'data-six-img', index);
+      if (index + 1 < SIX_COUNT) lm.ensureWhere(six.imgs, 'data-six-img', index + 1);
+      if (index > 0) lm.ensureWhere(six.imgs, 'data-six-img', index - 1);
+    }
     six.active = index;
     if (six.sticky) six.sticky.setAttribute('data-six-stage', String(index));
     for (var i = 0; i < six.items.length; i++) {
@@ -298,6 +318,13 @@
     })(six.buttons[b]);
   }
 
+  if (lazyMedia()) {
+    lazyMedia().defer(six.imgs, function (img) { return Number(img.getAttribute('data-six-img')) === 0; });
+    lazyMedia().onNear(six.track, function () {
+      lazyMedia().ensureWhere(six.imgs, 'data-six-img', 0);
+      lazyMedia().ensureWhere(six.imgs, 'data-six-img', 1);
+    });
+  }
   setSixStage(0);
 
   /* ======================================================================

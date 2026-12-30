@@ -47,7 +47,8 @@
       var ik = imgs[j].getAttribute('data-cms-img');
       if (typeof o[ik] === 'string' && o[ik] !== '') {
         imgs[j].removeAttribute('srcset');
-        imgs[j].setAttribute('src', o[ik]);
+        if (imgs[j].hasAttribute('data-lazy-src') && !imgs[j].hasAttribute('src')) imgs[j].setAttribute('data-lazy-src', o[ik]);
+        else imgs[j].setAttribute('src', o[ik]);
       }
       if (typeof o[ik + '.alt'] === 'string' && o[ik + '.alt'] !== '') imgs[j].setAttribute('alt', o[ik + '.alt']);
     }

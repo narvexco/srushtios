@@ -49,7 +49,7 @@ Fonts (Instrument Serif + Geist) load from Google Fonts; offline the site falls 
 | Smart features | Floating glass dock (desktop), magnetic cursor + magnetic buttons + tilt cards (fine pointer only), ripple on press, EN / हिंदी / मराठी switch, muted optional Web Audio sounds (off by default), sticky mobile booking button, mobile menu |
 | Loader | Milestone-driven counter (`0–100%`, ~5 s, no Skip control, hard-cap timer) with a pre-rendered 3D stethoscope on supported devices; ring fallback when WebGL/CDN is unavailable or reduced motion is on |
 | Accessibility | Real HTML text, keyboard-operable dialog with focus loop and Esc, skip link, `aria-*` states, reduced-motion mode, visible focus rings. axe-core: 0 violations (see checklist) |
-| Performance | Effect levels `high` / `medium` / `light` via `data-fx` (pointer + cores + memory heuristics), respects `prefers-reduced-motion`, caps phone render scale and particle count, no asset downloads until files are configured, loader keeps the page un-painted until it fades |
+| Performance | Effect levels `high` / `medium` / `light` via `data-fx` (pointer + cores + memory heuristics), respects `prefers-reduced-motion`, caps phone render scale and particle count, scroll-cinema images load per stage (hidden stages stay deferred until needed), offscreen image animations pause, lazy below-the-fold images reveal on scroll; no asset downloads until files are configured, loader keeps the page un-painted until it fades |
 | WebGL fallback | 3D layers are optional. CSS/SVG and text remain available when WebGL, reduced-motion preference, or CDN availability disables 3D; low-tier touch devices keep the interactive 3D scenes at a smaller render scale |
 | SEO | Title/description/OG tags, canonical-ready markup, JSON-LD `MedicalClinic` built only from verified fields, `robots.txt`, `sitemap.xml` |
 
@@ -97,6 +97,7 @@ Plain scripts (no ES modules) at the end of `<body>`, all under the `window.CS` 
 | `js/theme.js` | day/evening theme, `meta[name=theme-color]`, `aria-pressed` |
 | `js/content.js` | renders every data-driven section, escapes text, wraps `[[…]]` in `.ph`, builds JSON-LD |
 | `js/fx.js` | effect level, reveals, parallax, dock scroll-spy, magnetic cursor, tilt, ripples, sounds, FAQ accordions, mobile menu |
+| `js/lazy-media.js` | Defers hidden scroll-cinema images until their stage is near, preloads active/adjacent stages, pauses offscreen animations and reveals lazy below-the-fold images on scroll |
 | `js/loader-shell.js` | Loader counter/ring, hard-cap timer and progress events (stethoscope art is `public/images/stethoscope-3d.webp`) |
 | `js/cms.js` | Applies website-content overrides from `/api/site-content`, or from Supabase `site_content` when configured in `js/supabase-config.js` |
 | `js/site-content-registry.js` | Generated list of editable website fields (built by `scripts/build-content-registry.js`) |

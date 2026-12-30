@@ -11,11 +11,30 @@
   var current = 1, pending = false, inside = false;
   var cards = function () { return Array.prototype.slice.call(rail.querySelectorAll('.prp-step')); };
   var layers = Array.prototype.slice.call(stage.querySelectorAll('[data-stage-image]'));
+  function lazyMedia() { return window.CS && window.CS.lazyMedia; }
+  var layerImgs = [];
+  layers.forEach(function (layer) { layerImgs = layerImgs.concat(Array.prototype.slice.call(layer.querySelectorAll('img'))); });
+  if (lazyMedia()) {
+    lazyMedia().defer(layerImgs, function (img) {
+      var layer = img.closest('[data-stage-image]');
+      return !!layer && Number(layer.getAttribute('data-stage-image')) === 1;
+    });
+    lazyMedia().onNear(section, function () {
+      if (layers[current - 1]) lazyMedia().ensure(layers[current - 1]);
+      if (layers[current]) lazyMedia().ensure(layers[current]);
+    });
+  }
   function translate(key, vars) {
     return window.CS && CS.i18n ? CS.i18n.t(key, vars) : 'Part ' + vars.n + ' of 3';
   }
   function reflect(n) {
     current = n;
+    var lm = lazyMedia();
+    if (lm) {
+      if (layers[n - 1]) lm.ensure(layers[n - 1]);
+      if (layers[n]) lm.ensure(layers[n]);
+      if (layers[n - 2]) lm.ensure(layers[n - 2]);
+    }
     cards().forEach(function (card, index) {
       var active = index + 1 === n;
       card.classList.toggle('is-active', active);
