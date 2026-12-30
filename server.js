@@ -22,6 +22,7 @@ const chat = require('./server/chat-engine');
 const wa = require('./server/whatsapp');
 const automation = require('./server/automation');
 const content = require('./server/content');
+const library = require('./server/library');
 
 const PORT = Number(process.env.PORT || (process.argv[2] && /^\d+$/.test(process.argv[2]) ? process.argv[2] : 0) || 8124);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -53,8 +54,8 @@ const CSP = [
   "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com https://fonts.googleapis.com data:",
-  "img-src 'self' data: blob:",
-  "connect-src 'self' https://cdn.jsdelivr.net",
+  "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in",
+  "connect-src 'self' https://cdn.jsdelivr.net https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in",
   "media-src 'self'",
   "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"
 ].join('; ');
@@ -500,6 +501,72 @@ async function handleAdmin(req, res, url, method) {
     if (!out.ok) return sendError(res, out.status || 400, 'image', out.error);
     return sendJson(res, 200, { ok: true, url: out.url });
   }
+  /* ---- consent-gated before/after photos & authentic reviews ---- */
+  if (pathname === '/api/admin/library' && method === 'GET') {
+    return sendJson(res, 200, { ok: true, cases: library.listAdminCases(), reviews: library.listAdminReviews(), googleReviewUrl: library.googleReviewUrl() });
+  }
+  if (pathname === '/api/admin/library/cases' && method === 'POST') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const out = library.createCase(body, actor, ip);
+    if (!out.ok) return sendError(res, out.status || 422, 'case', out.error);
+    return sendJson(res, 201, out);
+  }
+  if ((m = /^\/api\/admin\/library\/cases\/(\d+)$/.exec(pathname))) {
+    const id = parseInt(m[1], 10);
+    if (method === 'PATCH') {
+      let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+      const out = library.updateCase(id, body, actor, ip);
+      if (!out.ok) return sendError(res, out.status || 422, 'case', out.error);
+      return sendJson(res, 200, out);
+    }
+    if (method === 'DELETE') {
+      const out = library.deleteCase(id, actor, ip);
+      if (!out.ok) return sendError(res, out.status || 404, 'case', out.error);
+      return sendJson(res, 200, out);
+    }
+  }
+  if ((m = /^\/api\/admin\/library\/cases\/(\d+)\/image\/(before|after)$/.exec(pathname))) {
+    const id = parseInt(m[1], 10);
+    const kind = m[2];
+    if (method === 'GET') {
+      const img = library.getCaseImage(id, kind, true);
+      if (!img) return sendError(res, 404, 'not_found', 'Image not found');
+      return send(res, 200, img.buffer, { 'Content-Type': img.mime, 'Cache-Control': 'private, no-store' });
+    }
+    if (method === 'POST') {
+      const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      let image; try { image = await readBody(req, MAX_PROFILE_PHOTO); } catch (e) { return sendError(res, 413, 'too_large', 'Image must be 8 MB or smaller.'); }
+      const out = library.saveCaseImage(id, kind, mime, image, actor, ip);
+      if (!out.ok) return sendError(res, out.status || 422, 'image', out.error);
+      return sendJson(res, 200, out);
+    }
+  }
+  if (pathname === '/api/admin/library/google-review' && method === 'PUT') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const out = library.saveGoogleReviewUrl(body && body.url, actor, ip);
+    if (!out.ok) return sendError(res, out.status || 422, 'google_review', out.error);
+    return sendJson(res, 200, out);
+  }
+  if (pathname === '/api/admin/library/reviews' && method === 'POST') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+    const out = library.createReview(body, actor, ip);
+    if (!out.ok) return sendError(res, out.status || 422, 'review', out.error);
+    return sendJson(res, 201, out);
+  }
+  if ((m = /^\/api\/admin\/library\/reviews\/(\d+)$/.exec(pathname))) {
+    const id = parseInt(m[1], 10);
+    if (method === 'PATCH') {
+      let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
+      const out = library.updateReview(id, body, actor, ip);
+      if (!out.ok) return sendError(res, out.status || 422, 'review', out.error);
+      return sendJson(res, 200, out);
+    }
+    if (method === 'DELETE') {
+      const out = library.deleteReview(id, actor, ip);
+      if (!out.ok) return sendError(res, out.status || 404, 'review', out.error);
+      return sendJson(res, 200, out);
+    }
+  }
   /* ---- WhatsApp Cloud API connection + templates ---- */
   if (pathname === '/api/admin/whatsapp' && method === 'GET') {
     return sendJson(res, 200, { ok: true, status: wa.adminStatus(), templates: wa.listTemplates() });
@@ -636,6 +703,20 @@ async function handleAdmin(req, res, url, method) {
   if ((m = /^\/api\/admin\/conversations\/([a-z0-9\-_:]{4,80})$/i.exec(pathname)) && method === 'GET') {
     return sendJson(res, 200, { ok: true, sessionId: m[1], messages: chat.getMessages(m[1]) });
   }
+  if ((m = /^\/api\/admin\/conversations\/([a-z0-9\-_:]{4,80})\/messages$/i.exec(pathname)) && method === 'POST') {
+    let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'JSON required'); }
+    const text = String(body.body || '').trim().slice(0, 2000);
+    if (!text) return sendError(res, 422, 'message', 'Write a message first.');
+    const sid = m[1];
+    const sess = db.prepare('SELECT id FROM chat_sessions WHERE id = ?').get(sid);
+    if (!sess) return sendError(res, 404, 'not_found', 'Conversation not found.');
+    const now = nowIso();
+    const inserted = db.prepare('INSERT INTO messages (session_id, role, body, created_at) VALUES (?,?,?,?)').run(sid, 'assistant', text, now);
+    db.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, sid);
+    logAudit(actor, 'conversation.reply', 'session', sid, 'staff reply saved', ip);
+    const message = db.prepare('SELECT id, session_id, role, body, appointment_id, created_at FROM messages WHERE id = ?').get(Number(inserted.lastInsertRowid));
+    return sendJson(res, 200, { ok: true, message });
+  }
   if (pathname === '/api/admin/audit' && method === 'GET') {
     return sendJson(res, 200, { ok: true, entries: db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 120').all() });
   }
@@ -768,6 +849,7 @@ const server = http.createServer(async (req, res) => {
   let pathname = decodeURIComponent(url.pathname);
   if (pathname === '/admin' || pathname === '/admin/') pathname = '/admin.html';
   const method = req.method || 'GET';
+  let m;
   try {
     if (pathname.indexOf('/api/') === 0) {
       if (pathname === '/api/health' && method === 'GET') {
@@ -778,6 +860,13 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/appointments' && method === 'POST') return await apiCreateAppointment(req, res);
       if (pathname === '/api/chat' && method === 'POST') return await apiChat(req, res);
       if (pathname === '/api/site-content' && method === 'GET') return sendJson(res, 200, content.publicPayload());
+      if (pathname === '/api/cases' && method === 'GET') return sendJson(res, 200, { ok: true, cases: library.listPublicCases() });
+      if ((m = /^\/api\/cases\/(\d+)\/(before|after)$/.exec(pathname)) && method === 'GET') {
+        const img = library.getCaseImage(parseInt(m[1], 10), m[2], false);
+        if (!img) return sendError(res, 404, 'not_found', 'Photo not available');
+        return send(res, 200, img.buffer, { 'Content-Type': img.mime, 'Cache-Control': 'no-store, private' });
+      }
+      if (pathname === '/api/reviews' && method === 'GET') return sendJson(res, 200, { ok: true, reviews: library.listPublicReviews(), googleReviewUrl: library.googleReviewUrl() });
       if (pathname === '/api/whatsapp/webhook' && method === 'GET') return webhookVerify(req, res, url);
       if (pathname === '/api/whatsapp/webhook' && method === 'POST') return await webhookReceive(req, res);
       if (pathname === '/api/internal/reminders' && method === 'POST') {

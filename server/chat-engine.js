@@ -596,7 +596,8 @@ async function rescheduleReply(lang, state, sessionId) {
 function listSessions(limit) {
   return db.prepare(
     'SELECT s.id, s.created_at, s.updated_at, s.state, (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS msg_count, ' +
-    '(SELECT body FROM messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_body ' +
+    '(SELECT body FROM messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_body, ' +
+    '(SELECT role FROM messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_role ' +
     'FROM chat_sessions s ORDER BY s.updated_at DESC LIMIT ?'
   ).all(Math.min(200, Math.max(1, parseInt(limit, 10) || 60)));
 }

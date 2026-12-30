@@ -14,6 +14,19 @@
   var voiceRecognition = null, listening = false;
   var SESSION_KEY = 'cs-chat-session';
   var sessionId = loadSessionId();
+  var staffCursor = 0, checkingStaff = false;
+  window.setInterval(function () {
+    var cfg = window.CS_SUPABASE_CONFIG || {}, local = {};
+    try { local = JSON.parse(localStorage.getItem('cs-supabase-config') || '{}'); } catch (_) {}
+    var url = cfg.url || local.url, key = cfg.anonKey || local.anonKey;
+    if (!started || document.hidden || checkingStaff || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url || '') || !key || !/^cs-[a-f0-9]{32}$/.test(sessionId)) return;
+    checkingStaff = true;
+    fetch(url + '/rest/v1/rpc/read_clinic_replies', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_session: sessionId, p_after: staffCursor }) })
+      .then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+        if (!started) return;
+        (rows || []).forEach(function (m) { bubble('bot', m.body); staffCursor = Math.max(staffCursor, Number(m.id)); });
+      }).catch(function () {}).finally(function () { checkingStaff = false; });
+  }, 15000);
 
   function t(k, v) { return window.CS.i18n.t(k, v); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -49,14 +62,14 @@
   function telHref() { return cfg.clinic && cfg.clinic.phone ? 'tel:' + String(cfg.clinic.phone).replace(/[^\d+]/g, '') : ''; }
   function newSessionId() {
     var s = 'cs-';
-    try { var a = new Uint8Array(8); (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2); }
+    try { var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a); for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2); }
     catch (e) { s += Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
     return s;
   }
   function loadSessionId() {
     var id = '';
     try { id = sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) {}
-    if (!/^[a-z0-9\-]{6,64}$/i.test(id)) { id = newSessionId(); try { sessionStorage.setItem(SESSION_KEY, id); } catch (e2) {} }
+    if (!/^cs-[a-f0-9]{32}$/.test(id)) { id = newSessionId(); try { sessionStorage.setItem(SESSION_KEY, id); } catch (e2) {} }
     return id;
   }
 

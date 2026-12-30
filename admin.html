@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="color-scheme" content="light">
-  <title>Srushti Clinic Â· Admin Dashboard</title>
+  <title>Srushti Clinic &middot; Admin Dashboard</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="css/admin.css?v=content-cms-20261229">
+  <link rel="stylesheet" href="css/admin.css?v=supabase-crm-20261229">
 </head>
 <body class="adm">
   <a class="skip-link" href="#admMain">Skip to main content</a>
 
   <!-- Sign in -->
   <section class="adm-login" id="admLogin" aria-labelledby="loginTitle">
-    <form class="adm-login-card" id="loginForm" action="/api/admin/login" method="post" novalidate autocomplete="on">
+    <div class="adm-login-card">
       <div class="adm-login-brand">
         <span class="mc-rail-logo" aria-hidden="true">
           <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -27,22 +27,78 @@
         </span>
         <span class="mc-logo-text">Srushti <em>Clinic</em></span>
       </div>
-      <p class="adm-eyebrow">Clinic CRM Â· Staff only</p>
+      <p class="adm-eyebrow">Clinic CRM &middot; Staff only</p>
       <h1 id="loginTitle">Welcome back</h1>
       <p class="adm-sub">Sign in to manage appointments, patient flow, the schedule, WhatsApp campaigns and chats for Dr. Sejal More&rsquo;s clinic.</p>
       <p class="adm-alert is-err" id="loginErr" role="alert" hidden></p>
-      <div class="fld">
-        <label for="loginUser">Username</label>
-        <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60" placeholder="Enter username">
+
+      <!-- Supabase connection setup (static hosting, first run or disconnected) -->
+      <div data-login-view="setup" hidden>
+        <p class="adm-note">Connect the clinic&rsquo;s Supabase project to load real patients, chats, schedule and campaigns. Only the project URL and the public anon key are saved in this browser; staff sign in with email ID and a one-time code.</p>
+        <form id="supabaseSetupForm" novalidate autocomplete="off">
+          <div class="fld">
+            <label for="supabaseUrlInput">Supabase project URL</label>
+            <input id="supabaseUrlInput" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://your-project.supabase.co" required>
+          </div>
+          <div class="fld">
+            <label for="supabaseKeyInput">Public anon key</label>
+            <input id="supabaseKeyInput" name="anonKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the anon (public) key — never service_role" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="supabaseSaveBtn">Connect to Supabase</button>
+        </form>
+        <p class="adm-fine">Use only the <strong>anon</strong> key (Project Settings &rarr; API). Never paste a <code>service_role</code> key into this page. Row-level security keeps every record unreadable until a staff member signs in. Apply the migration <code>supabase/migrations/20261229000000_crm_supabase_auth.sql</code> first.</p>
+        <p class="adm-fine">Running the clinic locally? Start <code>node server.js</code> and open <code>http://127.0.0.1:8124/admin</code> to use the local Node backend.</p>
+        <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="setupBackBtn" hidden>Back to sign in</button>
+        <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="supabaseResetBtn" hidden>Clear saved connection</button>
       </div>
-      <div class="fld">
-        <label for="loginPass">Password</label>
-        <input id="loginPass" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Enter password">
+
+      <!-- Email OTP (Supabase mode) -->
+      <div data-login-view="otp" hidden>
+        <div data-otp-step="email">
+          <form id="otpEmailForm" novalidate autocomplete="on">
+            <div class="fld">
+              <label for="loginEmail">Staff email ID</label>
+              <input id="loginEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="160" placeholder="name@clinic.example">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="otpSendBtn">Send sign-in code</button>
+          </form>
+          <p class="adm-fine">We email a 6-digit one-time code to the staff email on the clinic allow-list. No password is needed to sign in &mdash; a password can be set later in <strong>Settings</strong>.</p>
+        </div>
+        <div data-otp-step="code" hidden>
+          <p class="adm-otp-sent">Enter the 6-digit code sent to <strong id="otpSentTo"></strong></p>
+          <form id="otpCodeForm" novalidate autocomplete="one-time-code">
+            <div class="fld">
+              <label for="loginOtpCode">One-time code</label>
+              <input id="loginOtpCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" class="adm-otp-input" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="otpVerifyBtn">Verify &amp; sign in</button>
+          </form>
+          <div class="adm-otp-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="loginResendBtn">Resend code</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="otpChangeEmailBtn">Use a different email</button>
+          </div>
+          <p class="adm-fine">Codes expire after a short time. Check spam if it has not arrived within a minute.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="otpShowSetupBtn">Supabase connection settings</button>
       </div>
-      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Sign in</button>
-      <p class="adm-fine">Five wrong attempts lock sign-in for 10 minutes. Sessions last 12 hours on this device.</p>
-      <p class="adm-fine" id="loginOffline" hidden>This page needs the clinic server. Start it with <code>node server.js</code> and open <code>http://127.0.0.1:8124/admin</code>.</p>
-    </form>
+
+      <!-- Local Node server sign-in -->
+      <div data-login-view="local" hidden>
+        <form id="loginForm" action="/api/admin/login" method="post" novalidate autocomplete="on">
+          <div class="fld">
+            <label for="loginUser">Username</label>
+            <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="60" placeholder="Enter username">
+          </div>
+          <div class="fld">
+            <label for="loginPass">Password</label>
+            <input id="loginPass" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Enter password">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Sign in</button>
+        </form>
+        <p class="adm-fine">Local clinic server sign-in. Five wrong attempts lock sign-in for 10 minutes. Sessions last 12 hours on this device.</p>
+        <p class="adm-fine" id="loginOffline" hidden>This page needs the clinic server. Start it with <code>node server.js</code> and open <code>http://127.0.0.1:8124/admin</code>.</p>
+      </div>
+    </div>
   </section>
 
   <!-- Signed-in shell -->
@@ -154,7 +210,7 @@
               </button>
               <button type="button" class="mc-pill-btn is-green" id="ovRemindBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.3A8.5 8.5 0 1 1 20.5 11.7z"/><path d="M8.8 8.6c.2 2.7 2.2 4.8 4.9 5.2l1.1-1.2-1.6-1-.8.6c-.8-.4-1.4-1-1.8-1.8l.6-.8-1-1.6-1.4.6z" fill="currentColor" stroke="none"/></svg>
-                Remind <span class="mc-pill-dot">Â·</span> <span id="ovRemindCount">0</span>
+                Remind <span class="mc-pill-dot">&middot;</span> <span id="ovRemindCount">0</span>
               </button>
             </div>
           </div>
@@ -196,13 +252,13 @@
         <section class="adm-view" id="view-requests" data-view="requests" aria-labelledby="hRequests" hidden>
           <div class="mc-page-head">
             <div>
-              <p class="mc-page-eyebrow">Clinic diary Â· Dr. Sejal More</p>
+              <p class="mc-page-eyebrow">Clinic diary &middot; Dr. Sejal More</p>
               <h1 id="hRequests">Schedule</h1>
             </div>
             <div class="mc-page-actions">
               <button type="button" class="mc-pill-btn is-green" id="schRemindBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.4-4.3A8.5 8.5 0 1 1 20.5 11.7z"/></svg>
-                Send reminders <span class="mc-pill-dot">Â·</span> <span id="schRemindCount">0</span>
+                Send reminders <span class="mc-pill-dot">&middot;</span> <span id="schRemindCount">0</span>
               </button>
               <button type="button" class="mc-pill-btn" id="schNewBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18"/></svg>
@@ -313,7 +369,7 @@
     <div class="adm-modal-card" role="dialog" aria-modal="true" aria-labelledby="admModalTitle" tabindex="-1">
       <header class="adm-modal-head">
         <h2 id="admModalTitle">Details</h2>
-        <button type="button" class="adm-x" data-modal-close aria-label="Close dialog">Ã—</button>
+        <button type="button" class="adm-x" data-modal-close aria-label="Close dialog">&times;</button>
       </header>
       <div class="adm-modal-body" id="admModalBody"></div>
     </div>
@@ -324,8 +380,12 @@
 
   <noscript><p class="adm-noscript">The clinic desk needs JavaScript. Enable it and reload.</p></noscript>
   <script src="js/site-content-registry.js?v=content-cms-20261229"></script>
-  <script src="js/admin-wa.js?v=content-cms-20261229"></script>
-  <script src="js/admin-content.js?v=content-cms-20261229"></script>
-  <script src="js/admin.js?v=content-cms-20261229"></script>
+  <script src="js/supabase-config.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin-supabase.js?v=supabase-crm-20261229"></script>
+  <script src="js/crm-ai.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin-wa.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin-content.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin-library.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin.js?v=supabase-crm-20261229"></script>
 </body>
 </html>

@@ -141,6 +141,37 @@ CREATE TABLE IF NOT EXISTS site_content (
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS case_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  procedure TEXT NOT NULL DEFAULT '',
+  patient_label TEXT NOT NULL DEFAULT 'Anonymous',
+  notes TEXT NOT NULL DEFAULT '',
+  consent_documented INTEGER NOT NULL DEFAULT 1,
+  consent_ref TEXT NOT NULL DEFAULT '',
+  consent_date TEXT NOT NULL DEFAULT '',
+  consent_scope TEXT NOT NULL DEFAULT 'record',
+  identifiable INTEGER NOT NULL DEFAULT 1,
+  identifiable_ack INTEGER NOT NULL DEFAULT 0,
+  visibility TEXT NOT NULL DEFAULT 'private',
+  before_file TEXT NOT NULL DEFAULT '',
+  after_file TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  author TEXT NOT NULL,
+  rating INTEGER NOT NULL DEFAULT 5,
+  body TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'Patient feedback',
+  reviewed_on TEXT NOT NULL DEFAULT '',
+  permission_on_file INTEGER NOT NULL DEFAULT 0,
+  permission_ref TEXT NOT NULL DEFAULT '',
+  visibility TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   actor TEXT NOT NULL,

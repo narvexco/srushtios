@@ -78,15 +78,16 @@ with header `x-cron-secret: <CRON_SECRET>`. A signed-in staff session from the s
 
 The Vercel project currently deployed (`srushtios.vercel.app`) is **static only** — `vercel.json` only configures `outputDirectory`/`cleanUrls`. On that deployment:
 
-- `/api/*` (CRM login, appointments, outbox, website content, WhatsApp webhook) returns 404, so the CRM falls back to its clearly labelled **Sample preview** mode and WhatsApp/website-content edits are not persisted or sent.
+- `/api/*` returns 404, so the desk uses the **Supabase adapter** (`js/admin-supabase.js`): staff sign in with email + OTP and real CRM data/CMS/images live in Supabase (RLS-protected) once the project URL + anon key are entered in `js/supabase-config.js` or the setup panel. Until configured, the desk shows an honest setup screen — never sample data.
+- On that static host the WhatsApp connection panel is **read-only and clearly inactive**: Cloud API credentials, template sync/edit, test sends, webhook and cron reminders need the Node server. The Inbox still saves confirmed replies and opens `wa.me` for staff to press send.
 - The Node server uses local SQLite at `data/clinic.db` (ignored by git and `.vercelignore`), which is not durable on serverless platforms.
-- Uploaded website images are stored in `assets/content/` on the server's local disk.
+- Local uploads are stored under the server's `CS_DATA_DIR`/`assets/content/`, not in durable cloud storage; Supabase mode uses the `site-assets` and private `case-photos` buckets.
 
-To go live with real bookings, CRM, CMS persistence and WhatsApp automation, host the Node app on a platform with a persistent disk/volume (or wire the existing `srushti-clinic-crm` Supabase project in Mumbai — migration `supabase/migrations/20261227000000_clinic_crm.sql` is applied but the app is not yet connected to it) and point Meta's webhook at that HTTPS host.
+To go live with real bookings, CRM, CMS persistence and WhatsApp automation, either connect the Supabase project (see [CRM setup](CRM-SETUP.md)) or host the Node app on a platform with a persistent disk/volume, and point Meta's webhook at that HTTPS host.
 
 ## Website content editor (related)
 
-**Admin → Settings → Website content** lets staff edit all public website copy (English/Hindi/Marathi), clinic details, services, gallery images, FAQ, SEO/social text, the evening-clock stages, hair-cycle tabs and every annotated image/alt text. Changes are stored in the `site_content` table via `GET /api/site-content` and applied by `js/cms.js` for every visitor. Uploaded images are validated by magic bytes (PNG/JPG/WebP, ≤ 8 MB) and saved under `assets/content/`. In static preview mode edits stay in browser `localStorage` and can be exported as JSON (`?cms-preview=1` applies the local draft).
+**Admin → Settings → Website content** lets staff edit all public website copy (English/Hindi/Marathi), clinic details, services, gallery images, FAQ, SEO/social text, the evening-clock stages, hair-cycle tabs and every annotated image/alt text. Changes are stored in the `site_content` table and applied by `js/cms.js` for every visitor (via `GET /api/site-content` on the Node server, or the public `site_content` table on Supabase). Uploaded images are validated (PNG/JPG/WebP, ≤ 8 MB) and saved under `assets/content/` on the Node server or the public `site-assets` bucket in Supabase. There is no local preview draft mode; edits only appear once saved by signed-in staff.
 
 ## Notes for the current clinic deployment
 

@@ -300,7 +300,7 @@
       }
       /* explicit validation / server error with a message */
       if (res && d && d.message && res.status === 400) { showText(4, t('f.errGeneric')); return; }
-      showPass('offline', null); /* unknown failure → let the visitor reach the clinic on WhatsApp */
+      showText(4, t('f.errGeneric')); /* No request was confirmed by the server. */
     });
   }
 

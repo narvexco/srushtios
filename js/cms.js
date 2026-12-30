@@ -1,11 +1,11 @@
 /* Click Srushti — public website content overrides.
-   Loads saved text/image values from /api/site-content and applies them to static HTML,
-   the i18n dictionaries, CS_CONFIG (services, gallery, FAQ, clinic details) and the
-   inline dynamic widgets. Falls back silently to the built-in defaults when no backend is
-   reachable (static hosting). */
+   Loads saved text/image values from /api/site-content (clinic server) or, on static
+   hosting with Supabase configured in js/supabase-config.js, reads the same published
+   overrides from the public site_content table/RLS. Applies them to static HTML, the
+   i18n dictionaries, CS_CONFIG and the dynamic widgets. Falls back silently to the
+   built-in defaults when no backend is reachable. */
 (function () {
   'use strict';
-  var PREVIEW_KEY = 'cs-site-content-preview';
   var state = { overrides: {}, applied: false, queue: [] };
 
   function get(key) {
@@ -115,24 +115,45 @@
     try { document.dispatchEvent(new CustomEvent('cs:content')); } catch (e) {}
   }
 
-  function previewDraft() {
-    try { return JSON.parse(localStorage.getItem(PREVIEW_KEY) || 'null'); } catch (e) { return null; }
+  function supabaseCfg() {
+    var c = window.CS_SUPABASE_CONFIG || {};
+    var url = String(c.url || '').trim().replace(/\/+$/, '');
+    var key = String(c.anonKey || c.anon_key || '').trim();
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || key.length < 20) return null;
+    return { url: url, anonKey: key };
+  }
+
+  function fetchSupabaseContent() {
+    var c = supabaseCfg();
+    if (!c || !window.fetch) return Promise.resolve(null);
+    return fetch(c.url + '/rest/v1/site_content?select=key,value', {
+      cache: 'no-store',
+      headers: { apikey: c.anonKey, Authorization: 'Bearer ' + c.anonKey, Accept: 'application/json' }
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+      if (!Array.isArray(rows)) return null;
+      var out = {};
+      rows.forEach(function (row) {
+        if (row && typeof row.key === 'string' && typeof row.value === 'string') out[row.key] = row.value;
+      });
+      return out;
+    }).catch(function () { return null; });
   }
 
   function boot() {
-    var preview = /[?&]cms-preview=1/.test(location.search);
-    var draft = preview ? previewDraft() : null;
-    var finish = function (server) {
+    var finish = function (content) {
       var merged = {};
-      if (server && typeof server === 'object') Object.keys(server).forEach(function (k) { merged[k] = server[k]; });
-      if (draft && typeof draft === 'object') Object.keys(draft).forEach(function (k) { merged[k] = draft[k]; });
+      if (content && typeof content === 'object') Object.keys(content).forEach(function (k) { merged[k] = content[k]; });
       state.overrides = merged;
       apply();
     };
     if (!window.fetch) return finish(null);
     fetch('/api/site-content', { cache: 'no-store', credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { finish(d && d.ok && d.content ? d.content : null); })
+      .then(function (r) {
+        if (!r.ok) return null;
+        return r.json().then(function (d) { return d && d.ok && d.content ? d.content : null; }).catch(function () { return null; });
+      })
+      .then(function (content) { return content || fetchSupabaseContent(); })
+      .then(function (content) { finish(content); })
       .catch(function () { finish(null); });
   }
 
