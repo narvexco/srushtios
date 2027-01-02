@@ -19,8 +19,15 @@ export async function POST(request) {
       if (!/^\d{11,15}$/.test(phone)) return reply({ error: 'Invalid recipient.' }, 422);
       const templates = await db('/rest/v1/templates?name=eq.' + encodeURIComponent(notification.kind) + '&approved=eq.1&select=name,body', { token });
       if (!templates?.length) return reply({ error: 'Approve this WhatsApp template in the CRM first.' }, 422);
-      const patients = await db('/rest/v1/patients?phone=eq.' + encodeURIComponent(phone.length === 12 && phone.startsWith('91') ? phone.slice(2) : phone) + '&select=opt_in,stopped', { token });
-      if (!patients?.[0]?.opt_in || patients[0].stopped) return reply({ error: 'Patient WhatsApp consent is required.' }, 422);
+      const localPhone = phone.length === 12 && phone.startsWith('91') ? phone.slice(2) : phone;
+      if (notification.kind === 'doctor_new_booking') {
+        const docSettings = await db('/rest/v1/settings?key=eq.doctor_whatsapp&select=value', { token });
+        const docDigits = String(docSettings?.[0]?.value || '').replace(/\D/g, '').slice(-10);
+        if (!docDigits || docDigits !== localPhone) return reply({ error: 'Doctor alert number does not match CRM settings.' }, 422);
+      } else {
+        const patients = await db('/rest/v1/patients?phone=eq.' + encodeURIComponent(localPhone) + '&select=opt_in,stopped', { token });
+        if (!patients?.[0]?.opt_in || patients[0].stopped) return reply({ error: 'Patient WhatsApp consent is required.' }, 422);
+      }
       let params;
       try { params = JSON.parse(notification.template_params || '[]'); } catch (_) { params = []; }
       if (!Array.isArray(params)) return reply({ error: 'Invalid template parameters.' }, 422);

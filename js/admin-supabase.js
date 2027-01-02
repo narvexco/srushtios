@@ -273,6 +273,9 @@
       var reviewUrl = params && params[1] ? String(params[1]).trim() : '';
       return 'Hello ' + name + ', thank you for visiting Srushti Clinic today. We would truly appreciate your feedback!' + (reviewUrl ? ' Please share your experience on Google: ' + reviewUrl : ' Simply reply here with your feedback.');
     }
+    if (kind === 'doctor_new_booking') {
+      return 'Srushti Clinic Alert: Appointment ' + ((params && params[0]) || ref) + ' for ' + ((params && params[1]) || name) + ' (+91 ' + ((params && params[2]) || '') + '). Concern: ' + ((params && params[3]) || 'consultation') + '. Time: ' + ((params && params[4]) || '') + '. Source: ' + ((params && params[5]) || 'CRM') + '.';
+    }
     return 'Hello ' + name + ', this is Srushti Clinic.' + (ref ? ' Reference ' + ref + '.' : '');
   }
   function queueNotification(appt, kind, recipient, params, body) {
@@ -285,6 +288,19 @@
       var params = reviewUrl ? [appt.name, reviewUrl] : [appt.name];
       return queueNotification(appt, 'feedback_request', appt.phone, params).then(function (row) {
         if (row && row.id && waConnected && reviewUrl) {
+          return whatsappRequest('send', { notificationId: row.id }).catch(function () {});
+        }
+      });
+    }).catch(function () {});
+  }
+  function autoQueueDoctorAlert(appt, nd, nt) {
+    return settingsMap().then(function (s) {
+      if (s && s.notify_doctor === '0') return;
+      var docPhone = cleanPhone((s && s.doctor_whatsapp) || '');
+      if (!/^[6-9]\d{9}$/.test(docPhone)) return;
+      var params = [appt.ref || '', appt.name || '', cleanPhone(appt.phone), appt.concern || 'consultation', prettyDate(nd) + ' at ' + fmt12(parseHM(nt)), 'confirmed'];
+      return queueNotification(appt, 'doctor_new_booking', docPhone, params).then(function (row) {
+        if (row && row.id && waConnected && s && s.doctor_template_approved === '1') {
           return whatsappRequest('send', { notificationId: row.id }).catch(function () {});
         }
       });
@@ -547,7 +563,7 @@
             return insert('consents', { patient_id: patient.id, appointment_id: appt.id, version: 'v1', text: 'Patient agreed to be contacted about this request and accepted the privacy policy.', ip: 'browser', created_at: now }).catch(function () {}).then(function () {
               return queueNotification(appt, 'appointment_received', phone, [name, ref, prettyDate(date) + ' at ' + fmt12(parseHM(time))]);
             }).then(function () {
-              return b.confirm ? patchRows('appointments', 'id=eq.' + appt.id, { status: 'confirmed', updated_at: nowIso() }).then(function () { return queueNotification(appt, 'appointment_confirmed', phone, [name, prettyDate(date), fmt12(parseHM(time)), ref]); }).then(function () { return { ok: true, appointment: Object.assign({}, appt, { status: 'confirmed' }), notifications: [] }; }) : { ok: true, appointment: appt, notifications: [] };
+              return b.confirm ? patchRows('appointments', 'id=eq.' + appt.id, { status: 'confirmed', updated_at: nowIso() }).then(function () { return Promise.all([queueNotification(appt, 'appointment_confirmed', phone, [name, prettyDate(date), fmt12(parseHM(time)), ref]), autoQueueDoctorAlert(appt, date, time)]); }).then(function () { return { ok: true, appointment: Object.assign({}, appt, { status: 'confirmed' }), notifications: [] }; }) : { ok: true, appointment: appt, notifications: [] };
             });
           });
         });
@@ -578,7 +594,10 @@
           }
         }
         if (note !== cur.notes) jobs.push(audit('appointment.notes', 'appointment', cur.ref, ''));
-        if (statusChanged && status === 'confirmed') jobs.push(queueNotification(cur, 'appointment_confirmed', cur.phone, [cur.name, prettyDate(nd), fmt12(parseHM(nt)), cur.ref]));
+        if (statusChanged && status === 'confirmed') {
+          jobs.push(queueNotification(cur, 'appointment_confirmed', cur.phone, [cur.name, prettyDate(nd), fmt12(parseHM(nt)), cur.ref]));
+          jobs.push(autoQueueDoctorAlert(cur, nd, nt));
+        }
         if (statusChanged && status === 'cancelled') jobs.push(queueNotification(cur, 'appointment_cancelled', cur.phone, [cur.name, cur.ref, prettyDate(nd), fmt12(parseHM(nt))]));
         if (statusChanged && status === 'visited') jobs.push(autoQueueReviewRequest(cur));
         if (moved && cur.request_type !== 'availability') jobs.push(queueNotification(cur, 'appointment_rescheduled', cur.phone, [cur.name, cur.ref, prettyDate(nd), fmt12(parseHM(nt))]));
