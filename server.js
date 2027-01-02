@@ -20,7 +20,6 @@ const slots = require('./server/slots');
 const appts = require('./server/appointments');
 const chat = require('./server/chat-engine');
 const wa = require('./server/whatsapp');
-const automation = require('./server/automation');
 const content = require('./server/content');
 const library = require('./server/library');
 
@@ -472,17 +471,14 @@ async function handleAdmin(req, res, url, method) {
     return sendJson(res, 201, { ok: true, sitting: db.prepare('SELECT * FROM sittings WHERE id = ?').get(Number(r.lastInsertRowid)) });
   }
   if (pathname === '/api/admin/settings' && method === 'GET') {
-    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config(), whatsapp: wa.status() }, profile: doctorProfile(), staff: { username: staff.username, name: staff.display_name } });
+    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { whatsapp: wa.status() }, profile: doctorProfile(), staff: { username: staff.username, name: staff.display_name } });
   }
   if (pathname === '/api/admin/settings' && method === 'PUT') {
     let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
     const err = saveSettings(body);
     if (err) return sendError(res, 422, 'settings', err);
-    const auditBody = Object.assign({}, body || {});
-    if (Object.prototype.hasOwnProperty.call(auditBody, 'n8n_webhook_secret')) auditBody.n8n_webhook_secret = '[redacted]';
-    if (Object.prototype.hasOwnProperty.call(auditBody, 'n8n_webhook_url')) auditBody.n8n_webhook_url = auditBody.n8n_webhook_url ? '[configured]' : '';
-    logAudit(actor, 'settings.update', 'settings', '', JSON.stringify(auditBody).slice(0, 300), ip);
-    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { n8n: automation.config(), whatsapp: wa.status() } });
+    logAudit(actor, 'settings.update', 'settings', '', JSON.stringify(body || {}).slice(0, 300), ip);
+    return sendJson(res, 200, { ok: true, settings: safeAdminSettings(), integrations: { whatsapp: wa.status() } });
   }
   /* ---- website content manager ---- */
   if (pathname === '/api/admin/site-content' && method === 'GET') {
@@ -608,11 +604,6 @@ async function handleAdmin(req, res, url, method) {
     if (!result.ok) return sendError(res, 422, 'template', result.error);
     logAudit(actor, 'template.update', 'templates', m[1], Object.keys(body || {}).join(', ').slice(0, 120), ip);
     return sendJson(res, 200, { ok: true, templates: wa.listTemplates(), status: wa.adminStatus() });
-  }
-  if (pathname === '/api/admin/integrations/n8n/test' && method === 'POST') {
-    const result = await automation.test();
-    if (!result.ok) return sendError(res, 502, 'n8n_test_failed', result.error || 'The n8n webhook did not accept the test event.');
-    return sendJson(res, 200, { ok: true, status: result.status });
   }
   if (pathname === '/api/admin/profile' && method === 'PUT') {
     let body; try { body = await readJson(req); } catch (e) { return sendError(res, e.status || 400, e.code, 'Invalid request'); }
@@ -772,16 +763,10 @@ const SETTING_RULES = {
   lead_minutes: (v) => /^\d{1,3}$/.test(v) && parseInt(v, 10) >= 0 && parseInt(v, 10) <= 240,
   notify_doctor: (v) => v === '0' || v === '1',
   doctor_whatsapp: (v) => v === '' || /^(?:\+91|91)?[6-9]\d{9}$/.test(v.replace(/[\s()-]/g, '')),
-  doctor_template_approved: (v) => v === '0' || v === '1',
-  n8n_enabled: (v) => v === '0' || v === '1',
-  n8n_webhook_url: (v) => automation.safeWebhookUrl(v),
-  n8n_webhook_secret: (v) => v === '' || (v.length >= 24 && v.length <= 200)
+  doctor_template_approved: (v) => v === '0' || v === '1'
 };
 function safeAdminSettings() {
-  const out = settingsMap();
-  delete out.n8n_webhook_secret;
-  out.n8n_secret_set = automation.config().secretSet ? '1' : '0';
-  return out;
+  return settingsMap();
 }
 function validClock(value) {
   const m = /^(\d{2}):(\d{2})$/.exec(String(value));
@@ -795,12 +780,8 @@ function saveSettings(body) {
     if (!SETTING_RULES[k]) continue;
     const v = String(body[k]);
     if (!SETTING_RULES[k](v)) return 'Invalid value for ' + k;
-    if (k === 'n8n_webhook_secret' && v === '') continue;
     merged[k] = v;
     updates.push([k, v]);
-  }
-  if (Object.prototype.hasOwnProperty.call(body || {}, 'n8n_enabled') && String(body.n8n_enabled) === '1' && !String(merged.n8n_webhook_url || '').trim()) {
-    return 'Add your n8n webhook URL before enabling delivery.';
   }
   if (!updates.length) return 'Nothing to update';
   /* validate the complete merged state BEFORE writing anything (atomic) */

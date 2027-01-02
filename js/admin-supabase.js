@@ -328,7 +328,7 @@
     function g(k, d) { return (settings && settings[k] != null && settings[k] !== '') ? settings[k] : d; }
     return { name: g('doctor_profile_name', 'Dr. Sejal More'), degree: g('doctor_profile_degree', ''), specialization: g('doctor_profile_specialization', ''), experience: g('doctor_profile_experience', ''), qualifications: g('doctor_profile_qualifications', ''), focusAreas: g('doctor_profile_focus_areas', ''), bio: g('doctor_profile_bio', ''), approach: g('doctor_profile_approach', ''), googleProfileUrl: g('google_profile_url', ''), photo: g('doctor_profile_photo', 'public/images/dr-sejal-profile.webp') };
   }
-  function safeSettings(s) { var o = Object.assign({}, s || {}); delete o.n8n_webhook_secret; o.n8n_secret_set = '0'; return o; }
+  function safeSettings(s) { return Object.assign({}, s || {}); }
 
   /* ---------- endpoint router ---------- */
   function route(method, fullUrl, body) {
@@ -393,7 +393,7 @@
     }
     if (p === '/api/admin/settings' && method === 'GET') {
       return settingsMap().then(function (s) {
-        return { ok: true, settings: safeSettings(s), integrations: { n8n: { enabled: false, staticHost: true, urlSet: !!s.n8n_webhook_url, secretSet: false }, whatsapp: inactiveWa() }, profile: doctorProfile(s), staff: state.staff ? { username: state.staff.username, name: state.staff.name } : null };
+        return { ok: true, settings: safeSettings(s), integrations: { whatsapp: inactiveWa() }, profile: doctorProfile(s), staff: state.staff ? { username: state.staff.username, name: state.staff.name } : null };
       });
     }
     if (p === '/api/admin/settings' && method === 'PUT') return saveSettings(body || {});
@@ -447,7 +447,6 @@
       return Promise.reject(httpErr(501, 'WhatsApp Cloud API credentials and cron jobs need the Node clinic server. On this static host CRM data is live, but Meta sending remains switched off.'));
     }
     if (p === '/api/admin/templates/' || p.indexOf('/api/admin/templates/') === 0) return Promise.reject(httpErr(501, 'Template wording is read-only on the static host. Run the Node clinic server to edit templates.'));
-    if (p === '/api/admin/integrations/n8n/test' && method === 'POST') return Promise.reject(httpErr(501, 'n8n is not connected on this static host. Webhook delivery runs only on the clinic Node server.'));
     if (p === '/api/admin/profile' && method === 'PUT') {
       var fields = { name: 'doctor_profile_name', degree: 'doctor_profile_degree', specialization: 'doctor_profile_specialization', experience: 'doctor_profile_experience', qualifications: 'doctor_profile_qualifications', focusAreas: 'doctor_profile_focus_areas', bio: 'doctor_profile_bio', approach: 'doctor_profile_approach', googleProfileUrl: 'google_profile_url' };
       var rows = []; Object.keys(fields).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(body || {}, k)) rows.push({ key: fields[k], value: String(body[k] || '').slice(0, 1800) }); });
@@ -588,17 +587,16 @@
     });
   }
   function saveSettings(body) {
-    var keys = Object.keys(body || {}), allowed = ['opd_start', 'opd_end', 'slot_minutes', 'working_days', 'max_days_ahead', 'lead_minutes', 'notify_doctor', 'doctor_whatsapp', 'doctor_template_approved', 'n8n_enabled', 'n8n_webhook_url'];
+    var keys = Object.keys(body || {}), allowed = ['opd_start', 'opd_end', 'slot_minutes', 'working_days', 'max_days_ahead', 'lead_minutes', 'notify_doctor', 'doctor_whatsapp', 'doctor_template_approved'];
     var updates = []; keys.forEach(function (k) { if (allowed.indexOf(k) >= 0) updates.push({ key: k, value: String(body[k]) }); });
     if (!updates.length) return Promise.reject(httpErr(422, 'Nothing to update.'));
-    if (updates.some(function (u) { return u.key === 'n8n_enabled' && u.value === '1'; })) return Promise.reject(httpErr(501, 'n8n delivery is not connected on this static host. Save the webhook URL for later, or run the clinic Node server to enable it.'));
     return settingsMap().then(function (cur) {
       var merged = Object.assign({}, cur); updates.forEach(function (u) { merged[u.key] = u.value; });
       var scheduleTouched = updates.some(function (u) { return ['opd_start', 'opd_end', 'slot_minutes', 'working_days'].indexOf(u.key) >= 0; });
       if (scheduleTouched && !merged.working_days) throw httpErr(422, 'Choose at least one working day.');
       if (scheduleTouched && parseHM(merged.opd_start || '18:00') >= parseHM(merged.opd_end || '22:00')) throw httpErr(422, 'OPD start must be before OPD end.');
       if (scheduleTouched) updates.push({ key: 'schedule_configured', value: '1' });
-      return upsert('settings', updates, 'key').then(function () { return audit('settings.update', 'settings', '', updates.map(function (u) { return u.key; }).join(', ')); }).then(settingsMap).then(function (s) { return { ok: true, settings: safeSettings(s), integrations: { n8n: { enabled: false, staticHost: true, urlSet: !!s.n8n_webhook_url, secretSet: false }, whatsapp: inactiveWa() } }; });
+      return upsert('settings', updates, 'key').then(function () { return audit('settings.update', 'settings', '', updates.map(function (u) { return u.key; }).join(', ')); }).then(settingsMap).then(function (s) { return { ok: true, settings: safeSettings(s), integrations: { whatsapp: inactiveWa() } }; });
     });
   }
 

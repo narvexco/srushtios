@@ -302,7 +302,7 @@
       el.waBadge.textContent = cloud ? 'WhatsApp Cloud' : (state.mode === 'supabase' ? 'WhatsApp · not connected' : 'WhatsApp outbox');
       el.waBadge.classList.toggle('is-cloud', !!cloud);
       el.waBadge.title = cloud ? 'Approved templates may send through WhatsApp Cloud API'
-        : (state.mode === 'supabase' ? 'CRM data is live in Supabase. WhatsApp Cloud API sending, template sync and n8n are not connected on this static host.' : 'Staff send WhatsApp drafts from the outbox');
+        : (state.mode === 'supabase' ? 'CRM data is live in Supabase. WhatsApp Cloud API requires the Vercel environment variables.' : 'Staff send WhatsApp drafts from the outbox');
     }
     if (state.mode === 'supabase') { var banner = $('#cloudWarn'); if (banner) { banner.hidden = true; banner.innerHTML = ''; } }
     var first = (location.hash || '#overview').slice(1);
@@ -1637,8 +1637,6 @@
       var isSupa = state.mode === 'supabase';
       var pwdMin = isSupa ? 8 : 12;
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Sign-in security</p><h2>' + (isSupa ? 'Set or change password' : 'Change password') + '</h2></div></div><form id="admPasswordForm" class="adm-settings-form"><div class="adm-field-row"><label>Current password' + (isSupa ? ' (blank if none set)' : '') + '<input name="current" type="password" autocomplete="current-password"' + (isSupa ? '' : ' required') + ' maxlength="200"></label><label>New password<input name="next" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label><label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label></div><p class="adm-note">' + (isSupa ? 'Sign in with your staff email and password. Use at least 8 characters for your password.' : 'Use at least 12 characters. Other signed-in sessions will be signed out.') + '</p><div class="adm-actions"><button class="btn btn-primary">' + (isSupa ? 'Save password' : 'Update password') + '</button></div></form></section>';
-      html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Workflow automation</p><h2>n8n connection</h2><p class="adm-note">' + (isSupa ? 'n8n delivery runs only on the clinic Node server. On this static host a webhook URL can be saved for reference, but delivery stays off.' : 'Connect a workflow you control. Delivery stays off until you save a webhook and enable it.') + '</p></div><span class="adm-status ' + (s.n8n_enabled === '1' ? 'st-confirmed' : 'st-new') + '">' + (isSupa ? 'Unavailable on static host' : (s.n8n_enabled === '1' ? 'Delivery enabled' : (s.n8n_webhook_url ? 'Paused' : 'Not configured'))) + '</span></div>' +
-        '<form id="admN8nForm" class="adm-settings-form"><label class="adm-full-field">n8n webhook URL<input name="webhookUrl" type="url" maxlength="500" value="' + esc(s.n8n_webhook_url || '') + '" placeholder="http://localhost:5678/webhook/..." autocomplete="url"></label><label class="adm-full-field">Webhook signing secret<input name="webhookSecret" type="password" maxlength="200" minlength="24" autocomplete="new-password" placeholder="' + (s.n8n_secret_set === '1' ? 'Saved — leave blank to keep it' : (isSupa ? 'Set on the clinic Node server' : 'Optional, at least 24 characters')) + '"' + (isSupa ? ' disabled' : '') + '></label><label class="adm-check"><input name="enabled" type="checkbox" value="1"' + (s.n8n_enabled === '1' && !isSupa ? ' checked' : '') + (isSupa ? ' disabled' : '') + '> Send appointment details to this n8n workflow</label><div class="adm-actions"><button class="btn btn-primary" type="submit">Save n8n settings</button><button class="btn btn-ghost" type="button" data-action="n8n-test"' + (isSupa ? ' disabled title="n8n delivery needs the clinic Node server"' : '') + '>Send test event</button></div></form></section>';
       var profileHtml = '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Public website content</p><h2>Doctor profile</h2><p class="adm-note">Update the details shown when a visitor opens the doctor photo.</p></div></div>' +
         '<form id="admProfileForm" class="adm-settings-form"><div class="adm-field-row"><label>Doctor name<input name="name" maxlength="100" value="' + esc(profile.name || '') + '" required></label><label>Degree<input name="degree" maxlength="160" value="' + esc(profile.degree || '') + '"></label><label>Specialisation<input name="specialization" maxlength="200" value="' + esc(profile.specialization || '') + '"></label><label>Experience<input name="experience" maxlength="120" value="' + esc(profile.experience || '') + '" placeholder="e.g. 8 years"></label></div>' +
         '<label class="adm-full-field">Qualifications<textarea name="qualifications" rows="3" maxlength="1200" placeholder="One verified qualification per line">' + esc(profile.qualifications || '') + '</textarea></label><label class="adm-full-field">Areas of focus<textarea name="focusAreas" rows="3" maxlength="700" placeholder="Verified clinical focus areas">' + esc(profile.focusAreas || '') + '</textarea></label><label class="adm-full-field">About the doctor<textarea name="bio" rows="4" maxlength="1800" placeholder="Her story, background and introduction">' + esc(profile.bio || '') + '</textarea></label><label class="adm-full-field">Care approach<textarea name="approach" rows="3" maxlength="1400" placeholder="How the doctor approaches patient care">' + esc(profile.approach || '') + '</textarea></label><label class="adm-full-field">Google Business Profile link<input type="url" name="googleProfileUrl" maxlength="500" value="' + esc(profile.googleProfileUrl || '') + '" placeholder="https://g.page/r/... or Google Maps link"></label>' +
@@ -1902,10 +1900,6 @@
         renderHolidays(state.sch.holidays); showToast('Holiday removed.');
       }).catch(function (e) { showToast(e.message, true); });
     }
-    else if (action === 'n8n-test') {
-      btn.disabled = true;
-      post('/api/admin/integrations/n8n/test', {}).then(function () { showToast('Test event accepted by n8n.'); }).catch(function (e) { showToast(e.message, true); }).then(function () { btn.disabled = false; });
-    }
   });
 
   /* ---------- Form submissions ---------- */
@@ -2045,14 +2039,6 @@
     if (form.id === 'admDoctorWhatsAppForm') {
       event.preventDefault();
       put('/api/admin/settings', { doctor_whatsapp: val(form, 'doctor_whatsapp').trim(), doctor_template_approved: val(form, 'doctor_template_approved') }).then(function () { showToast('Doctor WhatsApp alert settings saved.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
-      return;
-    }
-    if (form.id === 'admN8nForm') {
-      event.preventDefault();
-      var n8nBody = { n8n_webhook_url: val(form, 'webhookUrl').trim(), n8n_enabled: $('input[name="enabled"]', form).checked ? '1' : '0' };
-      var n8nSecret = val(form, 'webhookSecret');
-      if (n8nSecret) n8nBody.n8n_webhook_secret = n8nSecret;
-      put('/api/admin/settings', n8nBody).then(function () { showToast('n8n settings saved.'); loadSettings(); }).catch(function (e) { showToast(e.message, true); });
       return;
     }
     if (form.id === 'admHolidayForm') {

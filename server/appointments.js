@@ -4,7 +4,6 @@
 const { db, tx, nowIso, getSetting, logAudit } = require('./db');
 const slots = require('./slots');
 const wa = require('./whatsapp');
-const automation = require('./automation');
 
 const STATUSES = ['new', 'confirmed', 'in_consult', 'visited', 'follow_up', 'closed', 'cancelled', 'no_show'];
 const CONCERNS = ['hair', 'prp', 'other'];
@@ -107,7 +106,6 @@ async function createAppointment(input) {
   }
 
   const a = result.appt;
-  void automation.publish('appointment.created', { appointment: automation.appointmentData(a) });
   const prettyDate = requestType === 'availability' ? '' : slots.prettyDate(date, 'en-IN');
   const prettyTime = requestType === 'availability' ? '' : timeLabel(time);
   const pretty = requestType === 'availability' ? availability : prettyDate + ' at ' + prettyTime;
@@ -262,12 +260,6 @@ async function updateAppointment(id, patch, actor, ip) {
     out.notifications.push(await wa.notify({ appointmentId: cur.id, template: 'next_sitting_reminder', recipient: cur.phone, params: [cur.name, String(patch.followUpNote || 'as advised by the doctor').slice(0, 80)] }));
   }
   out.appointment = getById(cur.id);
-  if (moved || statusChanged) {
-    void automation.publish('appointment.updated', {
-      previous: { date: cur.date, time: cur.time, requestType: cur.request_type, status: cur.status },
-      appointment: automation.appointmentData(out.appointment)
-    });
-  }
   return out;
 }
 
