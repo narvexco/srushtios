@@ -219,9 +219,25 @@
     var emailStep = $('[data-otp-step="email"]'), codeStep = $('[data-otp-step="code"]');
     if (emailStep) emailStep.hidden = false;
     if (codeStep) codeStep.hidden = true;
+    var passwordPanel = $('#passwordLoginPanel'), codePanel = $('#emailCodePanel');
+    if (passwordPanel) passwordPanel.hidden = false;
+    if (codePanel) codePanel.hidden = true;
+    $('#forgotPasswordPanel').hidden = true;
+    $('#resetPasswordPanel').hidden = true;
+    $('#forgotNotice').hidden = true;
+    $('#otpShowSetupBtn').hidden = false;
     var code = $('#loginOtpCode'); if (code) code.value = '';
     stopResendTimer();
     var resend = $('#loginResendBtn'); if (resend) { resend.disabled = false; resend.textContent = 'Resend code'; }
+  }
+  function showRecoveryPanel(reset) {
+    $('[data-otp-step="email"]').hidden = true;
+    $('[data-otp-step="code"]').hidden = true;
+    $('#forgotPasswordPanel').hidden = !!reset;
+    $('#resetPasswordPanel').hidden = !reset;
+    $('#otpShowSetupBtn').hidden = true;
+    showLoginError('');
+    (reset ? $('#resetNewPassword') : $('#forgotEmail')).focus();
   }
   function showOtpCodeStep(email) {
     var emailStep = $('[data-otp-step="email"]'), codeStep = $('[data-otp-step="code"]');
@@ -234,6 +250,9 @@
   }
   function showLogin(message, view) {
     resetClientState();
+    ['#ovBody', '#inboxStats', '#chBody', '#ptBody', '#rqBody', '#obBody', '#auBody', '#stBody', '#admModalBody'].forEach(function (sel) {
+      var node = $(sel); if (node) node.textContent = '';
+    });
     stopResendTimer();
     if (el.shell) el.shell.hidden = true;
     if (el.login) el.login.hidden = false;
@@ -243,7 +262,7 @@
     setLoginView(mode);
     document.body.setAttribute('data-login-view', mode);
     showLoginError(message || '');
-    var focusEl = mode === 'otp' ? $('#loginEmail') : mode === 'local' ? $('#loginUser') : ($('#supabaseUrlInput').value ? $('#supabaseKeyInput') : $('#supabaseUrlInput'));
+    var focusEl = mode === 'otp' ? $('#passwordLoginEmail') : mode === 'local' ? $('#loginUser') : ($('#supabaseUrlInput').value ? $('#supabaseKeyInput') : $('#supabaseUrlInput'));
     if (focusEl) { try { focusEl.focus(); } catch (_) {} }
   }
   function updateBadges(queued, unread) {
@@ -259,7 +278,21 @@
     }
   }
   function showShell(staff, wa) {
+    if (document.hidden) {
+      if (window.CSAdminAPI) window.CSAdminAPI.logout();
+      showLogin('Session locked. Sign in to continue.', 'otp'); return;
+    }
     state.staff = staff; state.wa = wa || {};
+    resetIdle();
+    if (state.mode === 'supabase' && window.CSAdminAPI && window.CSAdminAPI.subscribeInbox) {
+      window.CSAdminAPI.subscribeInbox(function (sessionId) {
+        if (!state.staff || document.hidden) return;
+        if (state.tab !== 'chats') { updateBadges(null, 1); return; }
+        if (sessionId && sessionId === state.inbox.selected) inboxForceRefresh = true;
+        window.clearTimeout(inboxRefreshTimer);
+        inboxRefreshTimer = window.setTimeout(refreshInbox, 700);
+      });
+    }
     el.login.hidden = true; el.shell.hidden = false;
     document.body.setAttribute('data-crm-mode', state.mode || '');
     document.body.removeAttribute('data-login-view');
@@ -682,6 +715,8 @@
     if (convMessages(conv)) return cb();
     get('/api/admin/conversations/' + encodeURIComponent(conv.id)).then(function (d) {
       state.inbox.msgs[conv.id] = d.messages || [];
+      state.inbox.older = state.inbox.older || {};
+      state.inbox.older[conv.id] = !!d.hasOlder;
       cb();
     }).catch(function (e) {
       state.inbox.loadingId = null;
@@ -703,6 +738,7 @@
     var mine = staffInitials();
     return {
       all: convs.length,
+      whatsapp: convs.filter(function (c) { return c.channel === 'whatsapp' || c.channel === 'clinic' || String(c.id || '').indexOf('phone:') === 0; }).length,
       unread: convs.filter(function (c) { return c.unread > 0; }).length,
       unreadMsgs: inboxUnread(),
       mine: convs.filter(function (c) { return c.assignee && c.assignee.toUpperCase() === mine; }).length,
@@ -716,6 +752,7 @@
     state.inbox.msgs = {};
     get('/api/admin/conversations?limit=80').then(function (d) {
       state.inbox.conversations = (d.conversations || []).map(parseConv);
+      state.inbox.moreConversations = state.inbox.conversations.length === 80;
       if (state.inbox.pendingConversation && !state.inbox.conversations.some(function (c) { return c.id === state.inbox.pendingConversation.id; })) state.inbox.conversations.unshift(parseConv(state.inbox.pendingConversation));
       state.inbox.pendingConversation = null;
       if (state.inbox.selected && !state.inbox.conversations.some(function (c) { return c.id === state.inbox.selected; })) state.inbox.selected = null;
@@ -758,7 +795,7 @@
       '<div class="mc-conv-panel">' +
         '<div class="mc-conv-search">' + icon('search') + '<input type="search" data-ch-search placeholder="Search name, phone, message" aria-label="Search conversations" value="' + esc(state.inbox.search) + '"></div>' +
         '<div class="mc-conv-tabs" role="tablist" aria-label="Filter conversations">' +
-          tabBtn('all', 'All', n.all) + tabBtn('unread', 'Unread', n.unread) + tabBtn('mine', 'Mine', n.mine) +
+          tabBtn('all', 'All', n.all) + tabBtn('whatsapp', 'WhatsApp', n.whatsapp) + tabBtn('unread', 'Unread', n.unread) + tabBtn('mine', 'Mine', n.mine) +
         '</div>' +
         '<div class="mc-conv-list" id="mcConvList"></div>' +
       '</div>' +
@@ -770,6 +807,7 @@
     var q = state.inbox.search.trim().toLowerCase();
     var mine = staffInitials();
     var list = state.inbox.conversations.filter(function (c) {
+      if (state.inbox.filter === 'whatsapp' && !(c.channel === 'whatsapp' || c.channel === 'clinic' || String(c.id || '').indexOf('phone:') === 0)) return false;
       if (state.inbox.filter === 'unread' && !(c.unread > 0)) return false;
       if (state.inbox.filter === 'mine' && c.assignee.toUpperCase() !== mine) return false;
       if (q) {
@@ -780,7 +818,7 @@
       return true;
     });
     if (!list.length) {
-      box.innerHTML = '<div class="adm-empty">' + (q ? 'No conversations match your search.' : 'No conversations in this view.') + '</div>';
+      box.innerHTML = '<div class="adm-empty">' + (q ? 'No loaded conversations match your search.' : 'No conversations in this view.') + '</div>' + moreConversationsButton();
       return;
     }
     box.innerHTML = list.map(function (c) {
@@ -800,7 +838,21 @@
           (c.assignee ? '<span class="mc-assignee" title="Assigned to ' + esc(c.assignee) + '">' + esc(c.assignee) + '</span>' : '') +
         '</span>' +
       '</button>';
-    }).join('');
+    }).join('') + moreConversationsButton();
+  }
+  function moreConversationsButton() {
+    return state.inbox.moreConversations ? '<button type="button" class="mc-chat-earlier" data-action="conversations-more">Load older conversations</button>' : '';
+  }
+  function loadMoreConversations(button) {
+    if (button) button.disabled = true;
+    var offset = state.inbox.conversations.length;
+    get('/api/admin/conversations?limit=80&offset=' + offset).then(function (d) {
+      var rows = (d.conversations || []).map(parseConv), ids = {};
+      state.inbox.conversations.forEach(function (c) { ids[c.id] = true; });
+      rows.forEach(function (c) { if (!ids[c.id]) { state.inbox.conversations.push(c); ids[c.id] = true; } });
+      state.inbox.moreConversations = rows.length === 80;
+      renderConvList();
+    }).catch(function (e) { showToast(e.message, true); if (button) button.disabled = false; });
   }
   function composerHtml(conv) {
     var chips = [
@@ -908,7 +960,7 @@
     var head = '<div class="mc-chat-head">' +
       '<button type="button" class="mc-flow-arrow mc-chat-back" data-action="conversation-back" aria-label="Back to chats" title="Back to chats">' + icon('chevronLeft') + '</button>' +
       '<span class="mc-av ' + avatarClass(conv.name || conv.id) + '" aria-hidden="true">' + esc(initials(conv.name)) + '</span>' +
-      '<div class="mc-chat-title"><strong>' + esc(conv.name) + '</strong><small>' + esc((conv.phone ? conv.phone + ' · ' : '') + (conv.channel === 'whatsapp' ? 'WhatsApp' : 'Website chat') + ' · ' + conv.msg_count + ' messages') + '</small></div>' +
+      '<div class="mc-chat-title"><strong>' + esc(conv.name) + '</strong><small>' + esc((conv.phone ? conv.phone + ' · ' : '') + (conv.channel === 'whatsapp' ? 'WhatsApp' : conv.channel === 'clinic' ? 'Clinic inbox' : 'Website chat') + ' · ' + conv.msg_count + ' messages') + '</small></div>' +
       (wa ? '<a class="mc-flow-arrow" href="' + esc(wa) + '" target="_blank" rel="noopener noreferrer" title="Open WhatsApp" aria-label="Open WhatsApp chat with ' + esc(conv.name) + '">' + icon('wa') + '</a>' : '') +
       '<button type="button" class="mc-flow-arrow" data-action="conversation" data-id="' + esc(conv.id) + '" title="Open transcript" aria-label="Open full transcript">' + icon('file') + '</button>' +
       '<button type="button" class="mc-flow-arrow mc-chat-close-desktop" data-action="conversation-close" title="Close conversation" aria-label="Close conversation">' + icon('x') + '</button>' +
@@ -927,9 +979,9 @@
       var start = Math.max(0, msgs.length - limit);
       var visible = msgs.slice(start);
       var html = '';
-      if (start > 0) {
+      if (start > 0 || (state.inbox.older && state.inbox.older[conv.id])) {
         var step = Math.min(start, 60);
-        html += '<button type="button" class="mc-chat-earlier" data-action="chat-older">Load ' + step + ' earlier message' + (step === 1 ? '' : 's') + '</button>';
+        html += '<button type="button" class="mc-chat-earlier" data-action="chat-older">' + (step ? 'Load ' + step + ' earlier message' + (step === 1 ? '' : 's') : 'Load earlier messages') + '</button>';
       }
       var lastDay = '';
       var unreadN = Number(conv.unread || 0) || visible.filter(function (m) { return m.unread; }).length;
@@ -940,6 +992,16 @@
         if (m.unread && !dividerDone) {
           html += '<div class="mc-chat-unread"><span>' + esc(unreadN) + ' unread message' + (unreadN > 1 ? 's' : '') + '</span></div>';
           dividerDone = true;
+        }
+        if (m.role === 'system') {
+          var bodyText = String(m.body || '');
+          var isWaNotif = /^WhatsApp \[([a-z_]+)\]/i.exec(bodyText) || (m.source_key && String(m.source_key).indexOf('notification:') === 0);
+          var waStat = isWaNotif && typeof isWaNotif === 'object' ? isWaNotif[1].toLowerCase() : '';
+          var evCls = 'mc-bubble is-system' + (waStat === 'failed' ? ' is-wa-failed' : (waStat === 'sent' || waStat === 'delivered' || waStat === 'read') ? ' is-wa-sent' : waStat === 'queued' ? ' is-wa-queued' : '');
+          var evLabel = isWaNotif ? ('WhatsApp update' + (waStat ? ' · ' + waStat : '')) : 'Appointment update';
+          html += '<div class="' + evCls + '" data-mi="' + (start + vi) + '"><small class="mc-sys-label">' + esc(evLabel) + '</small><p>' + esc(bodyText.replace(/^WhatsApp \[[a-z_]+\]\s*/i, '')) + '</p>' +
+            '<div class="mc-bubble-time">' + esc(fmtClock(m.created_at)) + '</div></div>';
+          return;
         }
         var out = m.role !== 'user';
         html += '<div class="mc-bubble ' + (out ? 'is-out' : 'is-in') + '" data-mi="' + (start + vi) + '"><p>' + esc(m.body) + '</p>' +
@@ -972,8 +1034,7 @@
       olderObserver = new IntersectionObserver(function (entries) {
         if (entries.some(function (entry) { return entry.isIntersecting; }) && state.inbox.selected === conv.id) {
           if (olderObserver) olderObserver.disconnect();
-          state.inbox.renderLimit[conv.id] = Number(state.inbox.renderLimit[conv.id] || 60) + 60;
-          renderChatPanel(true);
+          loadEarlierMessages();
         }
       }, { root: body, rootMargin: '0px' });
       olderObserver.observe(btn);
@@ -995,6 +1056,22 @@
     var aiInput = $('[data-ch-input]');
     if (aiInput && state.inbox.ai && state.inbox.ai.convId === conv.id && state.inbox.ai.draft && !aiInput.value) aiInput.value = state.inbox.ai.draft;
     if (aiInput) refreshSendState();
+  }
+  function loadEarlierMessages() {
+    var conv = selectedConv(); if (!conv || state.inbox.loadingOlder) return;
+    var msgs = state.inbox.msgs[conv.id] || [], limit = Number(state.inbox.renderLimit[conv.id] || 60);
+    if (msgs.length > limit) {
+      state.inbox.renderLimit[conv.id] = limit + 60; renderChatPanel(true); return;
+    }
+    if (!msgs.length || !state.inbox.older || !state.inbox.older[conv.id]) return;
+    state.inbox.loadingOlder = true;
+    get('/api/admin/conversations/' + encodeURIComponent(conv.id) + '?before=' + encodeURIComponent(msgs[0].id)).then(function (d) {
+      if (!state.staff || state.inbox.selected !== conv.id) return;
+      state.inbox.msgs[conv.id] = (d.messages || []).concat(state.inbox.msgs[conv.id] || []);
+      state.inbox.older[conv.id] = !!d.hasOlder;
+      state.inbox.renderLimit[conv.id] = limit + 60;
+      renderChatPanel(true);
+    }).catch(function (e) { showToast(e.message, true); }).finally(function () { state.inbox.loadingOlder = false; });
   }
   function hideChatOverlay() {
     var box = $('#chBody'); if (box) box.classList.remove('is-chat-open');
@@ -1080,7 +1157,8 @@
     var input = $('[data-ch-input]'); if (!input) return;
     var text = input.value.trim();
     if (!text) { showToast('Type a message first.', true); input.focus(); return; }
-    var note = state.mode === 'supabase' && conv.channel === 'web'
+    var cloudReply = state.mode === 'supabase' && state.wa && state.wa.cloudConfigured && (conv.channel === 'whatsapp' || conv.channel === 'clinic') && conv.id.indexOf('phone:') === 0;
+    var note = cloudReply ? 'This sends the message through WhatsApp Cloud API. WhatsApp may require an approved template outside the messaging window.' : state.mode === 'supabase' && conv.channel === 'web'
       ? 'This sends the reply to the visitor’s website chat.'
       : conv.phone
       ? 'This saves the reply in the clinic transcript and opens WhatsApp with the text ready — press send there to deliver it to the patient.'
@@ -1091,9 +1169,10 @@
   }
   function deliverChat(conv, text) {
     var sendBtn = $('.mc-send-btn'); if (sendBtn) sendBtn.classList.add('is-sending');
-    var link = conv.phone && !(state.mode === 'supabase' && conv.channel === 'web') ? waLink(conv.phone, text) : '';
+    var cloudReply = state.mode === 'supabase' && state.wa && state.wa.cloudConfigured && (conv.channel === 'whatsapp' || conv.channel === 'clinic') && conv.id.indexOf('phone:') === 0;
+    var link = !cloudReply && conv.phone && !(state.mode === 'supabase' && conv.channel === 'web') ? waLink(conv.phone, text) : '';
     var win = link ? window.open(link, '_blank', 'noopener') : null;
-    var save = post('/api/admin/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: text });
+    var save = post('/api/admin/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: text, whatsapp: !!cloudReply });
     return save.then(function (d) {
       var msg = (d && d.message) || { role: 'assistant', body: text, created_at: new Date().toISOString() };
       var list = convMessages(conv) || [];
@@ -1115,7 +1194,7 @@
         if (win) showToast('Reply saved to the transcript. WhatsApp opened — press send there to deliver it.');
         else showToast('Reply saved. Allow pop-ups or use the WhatsApp button in the chat header to deliver it.', true);
       } else if (state.mode === 'supabase') {
-        showToast('Reply saved to the conversation transcript.');
+        showToast(cloudReply ? 'WhatsApp accepted the message.' : 'Reply saved to the conversation transcript.');
       } else {
         clipboard(text).then(function () { showToast('Reply saved and copied — paste it into your WhatsApp chat.'); }).catch(function () { showToast('Reply saved to the transcript.', true); });
       }
@@ -1127,7 +1206,7 @@
   }
   function renderTranscript(sessionId, msgs) {
     openModal('Conversation transcript', '<p class="adm-note">Session ' + esc(sessionId) + '</p><div class="adm-transcript">' + (msgs || []).map(function (m) {
-      return '<article class="adm-bubble is-' + esc(m.role) + '"><small>' + esc(m.role === 'user' ? 'Visitor' : 'Assistant') + ' · ' + esc(fmtStamp(m.created_at)) + '</small><p>' + esc(m.body) + '</p></article>';
+      return '<article class="adm-bubble is-' + esc(m.role) + '"><small>' + esc(m.role === 'user' ? 'Visitor' : m.role === 'system' ? 'Appointment / WhatsApp' : 'Assistant') + ' · ' + esc(fmtStamp(m.created_at)) + '</small><p>' + esc(m.body) + '</p></article>';
     }).join('') + '</div>');
   }
 
@@ -1362,6 +1441,7 @@
     get('/api/admin/outbox').then(function (d) {
       state.campaign.items = d.items || [];
       state.campaign.wa = d.wa || {};
+      if (d.wa) { state.wa = d.wa; setWaBadge(); }
       var cloud = !!(d.wa && d.wa.cloudConfigured);
       var mode = $('#obMode');
       if (mode) {
@@ -1499,9 +1579,10 @@
     var rows = g.items.slice().sort(byNewest).map(function (n) {
       var who = n.recipient === 'clinic' ? 'Clinic alert' : (n.appt_name || 'Patient') + ' · ' + (n.appt_phone || n.recipient || '');
       var actions = '';
+      var cloudDraft = !!(state.campaign.wa && state.campaign.wa.cloudConfigured);
       if (n.status === 'queued') {
-        actions += linkButton(n.wa_link, 'Open WhatsApp', 'btn-ghost');
-        actions += '<button class="btn btn-sm btn-primary" type="button" data-action="mark-sent" data-id="' + esc(n.id) + '">Mark sent</button>';
+        if (!cloudDraft) actions += linkButton(n.wa_link, 'Open WhatsApp', 'btn-ghost');
+        actions += '<button class="btn btn-sm btn-primary" type="button" data-action="mark-sent" data-id="' + esc(n.id) + '">' + (cloudDraft ? 'Send via WhatsApp' : 'Mark sent') + '</button>';
       }
       return '<div class="adm-list-row"><div><strong>' + esc(who) + '</strong><small>' + esc(fmtStamp(n.created_at)) + '</small></div>' + statusChip(n.status) + actions + '</div>';
     }).join('');
@@ -1555,7 +1636,7 @@
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Daily availability</p><h2>Block a slot</h2></div></div><form id="admBlockForm" class="adm-inline-form"><label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" required></label><label>Reason<input name="reason" maxlength="120" placeholder="Unavailable"></label><button class="btn btn-sm btn-primary">Block slot</button></form><p class="adm-note">Open the day in Schedule after setup to see free and booked times.</p></section></div>';
       var isSupa = state.mode === 'supabase';
       var pwdMin = isSupa ? 8 : 12;
-      html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Sign-in security</p><h2>' + (isSupa ? 'Password (optional)' : 'Change password') + '</h2></div></div><form id="admPasswordForm" class="adm-settings-form"><div class="adm-field-row"><label>Current password' + (isSupa ? ' (blank if none set)' : '') + '<input name="current" type="password" autocomplete="current-password"' + (isSupa ? '' : ' required') + ' maxlength="200"></label><label>New password<input name="next" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label><label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label></div><p class="adm-note">' + (isSupa ? 'Sign-in uses an email ID and one-time code. Set or change a password here whenever you like (at least 8 characters).' : 'Use at least 12 characters. Other signed-in sessions will be signed out.') + '</p><div class="adm-actions"><button class="btn btn-primary">' + (isSupa ? 'Save password' : 'Update password') + '</button></div></form></section>';
+      html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Sign-in security</p><h2>' + (isSupa ? 'Set or change password' : 'Change password') + '</h2></div></div><form id="admPasswordForm" class="adm-settings-form"><div class="adm-field-row"><label>Current password' + (isSupa ? ' (blank if none set)' : '') + '<input name="current" type="password" autocomplete="current-password"' + (isSupa ? '' : ' required') + ' maxlength="200"></label><label>New password<input name="next" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label><label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" required minlength="' + pwdMin + '" maxlength="200"></label></div><p class="adm-note">' + (isSupa ? 'Sign in with your staff email and password. Use at least 8 characters for your password.' : 'Use at least 12 characters. Other signed-in sessions will be signed out.') + '</p><div class="adm-actions"><button class="btn btn-primary">' + (isSupa ? 'Save password' : 'Update password') + '</button></div></form></section>';
       html += '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Workflow automation</p><h2>n8n connection</h2><p class="adm-note">' + (isSupa ? 'n8n delivery runs only on the clinic Node server. On this static host a webhook URL can be saved for reference, but delivery stays off.' : 'Connect a workflow you control. Delivery stays off until you save a webhook and enable it.') + '</p></div><span class="adm-status ' + (s.n8n_enabled === '1' ? 'st-confirmed' : 'st-new') + '">' + (isSupa ? 'Unavailable on static host' : (s.n8n_enabled === '1' ? 'Delivery enabled' : (s.n8n_webhook_url ? 'Paused' : 'Not configured'))) + '</span></div>' +
         '<form id="admN8nForm" class="adm-settings-form"><label class="adm-full-field">n8n webhook URL<input name="webhookUrl" type="url" maxlength="500" value="' + esc(s.n8n_webhook_url || '') + '" placeholder="http://localhost:5678/webhook/..." autocomplete="url"></label><label class="adm-full-field">Webhook signing secret<input name="webhookSecret" type="password" maxlength="200" minlength="24" autocomplete="new-password" placeholder="' + (s.n8n_secret_set === '1' ? 'Saved — leave blank to keep it' : (isSupa ? 'Set on the clinic Node server' : 'Optional, at least 24 characters')) + '"' + (isSupa ? ' disabled' : '') + '></label><label class="adm-check"><input name="enabled" type="checkbox" value="1"' + (s.n8n_enabled === '1' && !isSupa ? ' checked' : '') + (isSupa ? ' disabled' : '') + '> Send appointment details to this n8n workflow</label><div class="adm-actions"><button class="btn btn-primary" type="submit">Save n8n settings</button><button class="btn btn-ghost" type="button" data-action="n8n-test"' + (isSupa ? ' disabled title="n8n delivery needs the clinic Node server"' : '') + '>Send test event</button></div></form></section>';
       var profileHtml = '<section class="adm-panel"><div class="adm-panel-head"><div><p class="adm-eyebrow">Public website content</p><h2>Doctor profile</h2><p class="adm-note">Update the details shown when a visitor opens the doctor photo.</p></div></div>' +
@@ -1789,10 +1870,8 @@
     }
     else if (action === 'chat-ai') { runChatAI(btn); }
     else if (action === 'chat-ai-close') { state.inbox.ai = null; renderAiBox(); }
-    else if (action === 'chat-older') {
-      var oc = selectedConv();
-      if (oc) { state.inbox.renderLimit[oc.id] = Number(state.inbox.renderLimit[oc.id] || 60) + 60; renderChatPanel(true); }
-    }
+    else if (action === 'chat-older') { loadEarlierMessages(); }
+    else if (action === 'conversations-more') { loadMoreConversations(btn); }
     else if (action === 'chat-attach') { showToast('Attachments are shared from the clinic WhatsApp account.'); }
     else if (action === 'confirm') {
       btn.disabled = true;
@@ -1832,6 +1911,40 @@
   /* ---------- Form submissions ---------- */
   document.addEventListener('submit', function (event) {
     var form = event.target;
+    if (form.id === 'forgotPasswordForm') {
+      event.preventDefault();
+      var resetRequestBtn = $('#forgotSubmitBtn'), notice = $('#forgotNotice');
+      showLoginError(''); notice.hidden = true; resetRequestBtn.disabled = true;
+      window.CSAdminAPI.requestPasswordReset(val(form, 'email')).then(function () {
+        notice.textContent = 'If this account exists, a reset link has been requested. Check your inbox and spam folder.';
+        notice.hidden = false;
+      }).catch(function (e) { showLoginError(e.message || 'Could not request a reset link.'); }).then(function () { resetRequestBtn.disabled = false; });
+      return;
+    }
+    if (form.id === 'resetPasswordForm') {
+      event.preventDefault();
+      var newPassword = $('#resetNewPassword').value, resetBtn = $('#resetSubmitBtn');
+      if (newPassword !== $('#resetConfirmPassword').value) { showLoginError('The new passwords do not match.'); return; }
+      showLoginError(''); resetBtn.disabled = true;
+      window.CSAdminAPI.resetRecoveredPassword(newPassword).then(function () {
+        form.reset(); showLogin('', 'otp'); showToast('Password updated. Sign in with your new password.');
+      }).catch(function (e) { showLoginError(e.message || 'Could not reset the password.'); }).then(function () { resetBtn.disabled = false; });
+      return;
+    }
+    if (form.id === 'supabasePasswordForm') {
+      event.preventDefault();
+      if (!window.CSAdminAPI || !window.CSAdminAPI.signInPassword) { showLoginError('Sign-in service is not available. Reload the page.'); return; }
+      var passwordBtn = $('#passwordLoginBtn');
+      showLoginError('');
+      if (passwordBtn) { passwordBtn.disabled = true; passwordBtn.textContent = 'Signing in…'; }
+      window.CSAdminAPI.signInPassword(val(form, 'email'), $('#passwordLoginPassword').value).then(function (res) {
+        form.reset();
+        showShell(res.staff, res.wa || {});
+      }).catch(function (e) { showLoginError(e.message || 'Could not sign in.'); }).then(function () {
+        if (passwordBtn) { passwordBtn.disabled = false; passwordBtn.textContent = 'Sign in'; }
+      });
+      return;
+    }
     if (form === el.loginForm) {
       event.preventDefault();
       showLoginError(''); if (el.loginOffline) el.loginOffline.hidden = true;
@@ -2030,21 +2143,55 @@
     }
   });
 
+  // Lock as soon as the page leaves the foreground, including phone screen lock.
+  var idleTimer = 0, lastActivity = 0;
+  function lockDesk() {
+    if (!state.staff) return;
+    window.clearTimeout(idleTimer); idleTimer = 0;
+    if (state.mode === 'supabase' && window.CSAdminAPI) window.CSAdminAPI.logout();
+    else if (state.mode === 'local') fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'X-CSRF': '1' } }).catch(function () {});
+    showLogin('Session locked. Sign in to continue.', state.mode === 'local' ? 'local' : 'otp');
+  }
+  function resetIdle() {
+    if (!state.staff) return;
+    if (idleTimer && Date.now() - lastActivity < 5000) return;
+    lastActivity = Date.now();
+    window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(lockDesk, 5 * 60 * 1000);
+  }
+  ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (eventName) {
+    document.addEventListener(eventName, resetIdle, { passive: true, capture: true });
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) lockDesk(); });
+  window.addEventListener('pagehide', lockDesk);
+  window.addEventListener('pageshow', function (event) { if (event.persisted) lockDesk(); });
+
   // Refresh staff-visible conversations while the desk is open.
-  var inboxRefreshBusy = false;
-  window.setInterval(function () {
+  var inboxRefreshBusy = false, inboxRefreshTimer = 0, inboxForceRefresh = false;
+  function refreshInbox() {
     if (document.hidden || state.mode !== 'supabase' || !state.staff || state.tab !== 'chats' || inboxRefreshBusy) return;
     inboxRefreshBusy = true;
+    var force = inboxForceRefresh; inboxForceRefresh = false;
     var selected = state.inbox.selected;
     get('/api/admin/conversations?limit=80').then(function (d) {
-      state.inbox.conversations = (d.conversations || []).map(parseConv);
+      if (!state.staff || document.hidden) return;
+      var incoming = (d.conversations || []).map(parseConv);
+      var previous = selected ? state.inbox.conversations.filter(function (c) { return c.id === selected; })[0] : null;
+      var changed = force || !previous || incoming.some(function (c) {
+        return c.id === selected && (c.updated_at !== previous.updated_at || c.msg_count !== previous.msg_count || c.last_body !== previous.last_body);
+      });
+      var seen = {}; incoming.forEach(function (c) { seen[c.id] = true; });
+      state.inbox.conversations = incoming.concat(state.inbox.conversations.filter(function (c) { return !seen[c.id]; }));
       if (!selected || state.inbox.selected !== selected) {
         renderConvList(); renderInboxStats(); return;
       }
+      if (!changed) return;
       return get('/api/admin/conversations/' + encodeURIComponent(selected)).then(function (detail) {
         if (state.inbox.selected !== selected) return;
         var old = state.inbox.msgs[selected] || [], next = detail.messages || [];
-        if (JSON.stringify(old) === JSON.stringify(next)) return;
+        var first = next.length ? Number(next[0].id) : 0;
+        if (first) next = old.filter(function (m) { return Number(m.id) < first; }).concat(next);
+        if (old.length === next.length && JSON.stringify(old.slice(-60)) === JSON.stringify(next.slice(-60))) return;
         var input = $('[data-ch-input]'), draft = input ? input.value : '';
         var focused = input && document.activeElement === input;
         state.inbox.msgs[selected] = next;
@@ -2053,7 +2200,8 @@
         if (replacement) { replacement.value = draft; if (focused) replacement.focus(); refreshSendState(); }
       });
     }).catch(function () {}).finally(function () { inboxRefreshBusy = false; });
-  }, 15000);
+  }
+  window.setInterval(refreshInbox, 60000);
 
   /* ---------- Chrome controls & boot ---------- */
   var menuBtn = $('#mcMenuBtn');
@@ -2100,6 +2248,24 @@
     showLoginError(''); resetOtpUi();
     var e = $('#loginEmail'); if (e) { try { e.focus(); e.select(); } catch (_) {} }
   });
+  var useEmailCodeBtn = $('#useEmailCodeBtn'), usePasswordBtn = $('#usePasswordBtn');
+  $('#forgotPasswordBtn').addEventListener('click', function () {
+    $('#forgotEmail').value = $('#passwordLoginEmail').value;
+    $('#passwordLoginPassword').value = '';
+    showRecoveryPanel(false);
+  });
+  $('#forgotBackBtn').addEventListener('click', function () { showLogin('', 'otp'); });
+  function switchSignInMethod(useCode) {
+    $('#passwordLoginPanel').hidden = useCode;
+    $('#emailCodePanel').hidden = !useCode;
+    showLoginError('');
+    var source = useCode ? $('#passwordLoginEmail') : $('#loginEmail');
+    var target = useCode ? $('#loginEmail') : $('#passwordLoginEmail');
+    if (source && target && source.value) target.value = source.value;
+    if ($('#passwordLoginPassword')) $('#passwordLoginPassword').value = '';
+    if (target) target.focus();
+  }
+  if (usePasswordBtn) usePasswordBtn.addEventListener('click', function () { switchSignInMethod(false); });
   var otpSetupBtn = $('#otpShowSetupBtn');
   if (otpSetupBtn) otpSetupBtn.addEventListener('click', function () { showLogin('', 'setup'); });
   var setupBackBtn = $('#setupBackBtn');
@@ -2158,6 +2324,7 @@
     }
     state.mode = 'supabase';
     showLogin('', 'otp');
+    if (window.CSAdminAPI.hasRecovery()) { showRecoveryPanel(true); return; }
     window.CSAdminAPI.init().then(function (info) {
       if (info && info.mode === 'supabase' && info.staff) {
         showShell(info.staff, info.wa || { cloudConfigured: false });

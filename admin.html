@@ -1,6 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <script>
+    (function () {
+      var fragment = new URLSearchParams(location.hash.slice(1));
+      if (fragment.get('type') === 'recovery' && fragment.get('access_token')) {
+        window.__clinicRecoveryToken = fragment.get('access_token');
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+    })();
+  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
@@ -10,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="css/admin.css?v=supabase-crm-20261229">
+  <link rel="stylesheet" href="css/admin.css?v=wa-inbox-20270102">
 </head>
 <body class="adm">
   <a class="skip-link" href="#admMain">Skip to main content</a>
@@ -55,6 +64,22 @@
       <!-- Email OTP (Supabase mode) -->
       <div data-login-view="otp" hidden>
         <div data-otp-step="email">
+          <div id="passwordLoginPanel">
+            <form id="supabasePasswordForm" novalidate autocomplete="on">
+              <div class="fld">
+                <label for="passwordLoginEmail">Staff email ID</label>
+                <input id="passwordLoginEmail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="160" placeholder="name@clinic.example">
+              </div>
+              <div class="fld">
+                <label for="passwordLoginPassword">Password</label>
+                <input id="passwordLoginPassword" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Enter password">
+              </div>
+              <button type="submit" class="btn btn-primary btn-block" id="passwordLoginBtn">Sign in</button>
+            </form>
+            <p class="adm-fine">Sign in with your clinic staff email and password.</p>
+            <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="forgotPasswordBtn">Forgot password?</button>
+          </div>
+          <div id="emailCodePanel" hidden>
           <form id="otpEmailForm" novalidate autocomplete="on">
             <div class="fld">
               <label for="loginEmail">Staff email ID</label>
@@ -62,7 +87,26 @@
             </div>
             <button type="submit" class="btn btn-primary btn-block" id="otpSendBtn">Send sign-in code</button>
           </form>
-          <p class="adm-fine">We email a 6-digit one-time code to the staff email on the clinic allow-list. No password is needed to sign in &mdash; a password can be set later in <strong>Settings</strong>.</p>
+          <p class="adm-fine">We email a 6-digit one-time code to the staff email on the clinic allow-list.</p>
+          <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="usePasswordBtn">Use password instead</button>
+          </div>
+        </div>
+        <div id="forgotPasswordPanel" hidden>
+          <form id="forgotPasswordForm" novalidate>
+            <p class="adm-note">Enter your staff email to request a password reset link.</p>
+            <div class="fld"><label for="forgotEmail">Staff email ID</label><input id="forgotEmail" name="email" type="email" autocomplete="email" required maxlength="160"></div>
+            <button type="submit" class="btn btn-primary btn-block" id="forgotSubmitBtn">Send reset link</button>
+          </form>
+          <p class="adm-fine" id="forgotNotice" role="status" hidden></p>
+          <button type="button" class="btn btn-ghost btn-sm btn-block adm-login-link" id="forgotBackBtn">Back to sign in</button>
+        </div>
+        <div id="resetPasswordPanel" hidden>
+          <form id="resetPasswordForm" novalidate>
+            <p class="adm-note">Set a new password for your staff account.</p>
+            <div class="fld"><label for="resetNewPassword">New password</label><input id="resetNewPassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></div>
+            <div class="fld"><label for="resetConfirmPassword">Confirm new password</label><input id="resetConfirmPassword" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></div>
+            <button type="submit" class="btn btn-primary btn-block" id="resetSubmitBtn">Save new password</button>
+          </form>
         </div>
         <div data-otp-step="code" hidden>
           <p class="adm-otp-sent">Enter the 6-digit code sent to <strong id="otpSentTo"></strong></p>
@@ -380,12 +424,12 @@
 
   <noscript><p class="adm-noscript">The clinic desk needs JavaScript. Enable it and reload.</p></noscript>
   <script src="js/site-content-registry.js?v=content-cms-20261229"></script>
-  <script src="js/supabase-config.js?v=supabase-crm-20261229"></script>
-  <script src="js/admin-supabase.js?v=supabase-crm-20261229"></script>
+  <script src="js/supabase-config.js?v=glass-nav-20270102"></script>
+  <script src="js/admin-supabase.js?v=wa-inbox-20270102"></script>
   <script src="js/crm-ai.js?v=supabase-crm-20261229"></script>
-  <script src="js/admin-wa.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin-wa.js?v=wa-inbox-20270102"></script>
   <script src="js/admin-content.js?v=supabase-crm-20261229"></script>
   <script src="js/admin-library.js?v=supabase-crm-20261229"></script>
-  <script src="js/admin.js?v=supabase-crm-20261229"></script>
+  <script src="js/admin.js?v=wa-inbox-20270102"></script>
 </body>
 </html>

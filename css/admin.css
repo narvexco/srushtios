@@ -1034,6 +1034,33 @@
 .mc-bubble.is-out { align-self: flex-end; background: #c6efdc; border-bottom-right-radius: 6px; color: #133a2c; }
 .adm.is-dark .mc-bubble.is-in { background: #1a3328; color: var(--mc-ink); }
 .adm.is-dark .mc-bubble.is-out { background: #1e5a42; color: #e6f7ee; }
+.mc-bubble.is-system {
+  align-self: center;
+  max-width: min(88%, 540px);
+  background: #f2f7f4;
+  border: 1px solid #d7e7de;
+  border-radius: 12px;
+  color: #214034;
+  padding: 8px 12px;
+  text-align: left;
+}
+.mc-bubble.is-system .mc-sys-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a6f60;
+  margin-bottom: 3px;
+}
+.mc-bubble.is-system.is-wa-sent { background: #edf8f2; border-color: #b7e1cb; }
+.mc-bubble.is-system.is-wa-queued { background: #fff9ec; border-color: #f0d79c; }
+.mc-bubble.is-system.is-wa-failed { background: #fef1f1; border-color: #f3c1c1; color: #7a2323; }
+.adm.is-dark .mc-bubble.is-system { background: #172d24; border-color: #274a3b; color: #d5ece0; }
+.adm.is-dark .mc-bubble.is-system .mc-sys-label { color: #8fc1ab; }
+.adm.is-dark .mc-bubble.is-system.is-wa-sent { background: #163729; border-color: #2a634b; }
+.adm.is-dark .mc-bubble.is-system.is-wa-queued { background: #332a17; border-color: #6b5626; color: #f6e6c1; }
+.adm.is-dark .mc-bubble.is-system.is-wa-failed { background: #3a1d1d; border-color: #773333; color: #f8cece; }
 .mc-bubble-time { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; color: #758a7f; margin-top: 3px; }
 .adm.is-dark .mc-bubble.is-out .mc-bubble-time { color: #a9cfbc; }
 .mc-bubble-time svg { width: 12px; height: 12px; }
@@ -1908,3 +1935,65 @@ body.mc-chat-lock { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .mc-chat-body { scroll-behavior: auto !important; }
 }
+
+@media (max-width: 960px) {
+  .adm *, .adm *::before, .adm *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .mc-chat-body, .mc-conv-list {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: auto;
+  }
+  .mc-inbox.is-chat-open .mc-chat-panel {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .mc-compose-input, [data-ch-search] { font-size: 16px !important; }
+  .mc-composer-tools, .mc-chips { overflow-x: auto; }
+  .mc-bubble { content-visibility: auto; contain-intrinsic-size: auto 70px; }
+}
+
+/* Glass navigation surfaces keep icon contrast in both themes. */
+.adm .mc-sidebar {
+  --rail-icon: #174b3b;
+  --rail-edge: rgba(33, 104, 77, 0.24);
+  --rail-glass: linear-gradient(145deg, rgba(255,255,255,0.88), rgba(199,231,215,0.72));
+  --rail-hover: linear-gradient(145deg, #ffffff, #b6dec9);
+  --rail-badge-edge: #d6ebdf;
+  background: linear-gradient(165deg, #eff9f3, #cfe7d9 65%, #dceee3);
+  border-right: 1px solid var(--rail-edge);
+  box-shadow: 4px 0 20px rgba(35, 83, 61, 0.10);
+}
+.adm.is-dark .mc-sidebar {
+  --rail-icon: #d4f5e4;
+  --rail-edge: rgba(179, 236, 207, 0.24);
+  --rail-glass: linear-gradient(145deg, rgba(84,135,108,0.60), rgba(24,65,47,0.80));
+  --rail-hover: linear-gradient(145deg, #376e53, #20513c);
+  --rail-badge-edge: #193b2c;
+  background: linear-gradient(165deg, #183e2e, #0c271c 75%, #123222);
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.24);
+}
+.adm .mc-sidebar .mc-rail-btn,
+.adm .mc-sidebar .mc-rail-wa {
+  color: var(--rail-icon);
+  background: var(--rail-glass);
+  border: 1px solid var(--rail-edge);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 3px 9px rgba(19,65,42,0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.adm .mc-sidebar .mc-rail-btn svg,
+.adm .mc-sidebar .mc-rail-wa svg { color: inherit; }
+.adm .mc-sidebar .mc-rail-btn:hover,
+.adm .mc-sidebar .mc-rail-wa:hover { background: var(--rail-hover); color: var(--rail-icon); }
+.adm .mc-sidebar .mc-rail-btn.is-active {
+  color: #fff;
+  background: linear-gradient(145deg, #277553, #145039);
+  border-color: #398561;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 12px rgba(15,72,45,0.25);
+}
+.adm .mc-sidebar a:focus-visible { outline: 3px solid #378c67; outline-offset: 3px; }
+.adm .mc-sidebar .mc-rail-badge { background: #17613e; color: #fff; border-color: var(--rail-badge-edge); }
+.adm .mc-sidebar .mc-rail-logo { background: linear-gradient(145deg, #d3f4e2, #8dcbaa); color: #124b34; }

@@ -7,6 +7,8 @@
   'use strict';
   var CFG_KEY = 'cs-supabase-config';
   var SESSION_KEY = 'cs-supabase-session';
+  var recoveryToken = window.__clinicRecoveryToken || '';
+  delete window.__clinicRecoveryToken;
   var IST_OFFSET = 330 * 60000;
 
   function baseCfg() { return window.CS_SUPABASE_CONFIG || {}; }
@@ -33,16 +35,22 @@
   function resetConfig() { try { localStorage.removeItem(CFG_KEY); } catch (e) {} }
 
   /* ---------- session ---------- */
+  // Keep staff tokens in this page only. Closing or reloading the page locks it.
+  var pageSession = null;
+  var sessionGeneration = 0;
+  var refreshInFlight = null;
+  var stopInbox = function () {};
+  try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
   function loadSession() {
-    try { var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return (s && s.access_token && s.refresh_token) ? s : null; } catch (e) { return null; }
+    return pageSession;
   }
   function storeSession(s) {
-    if (!s || !s.access_token) { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} return null; }
+    if (!s || !s.access_token) { clearSession(); return null; }
     var out = { access_token: s.access_token, refresh_token: s.refresh_token || (loadSession() || {}).refresh_token || '', expires_at: Date.now() + (Number(s.expires_in || 3600) * 1000), user: s.user || null };
-    try { localStorage.setItem(SESSION_KEY, JSON.stringify(out)); } catch (e) {}
+    pageSession = out;
     return out;
   }
-  function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+  function clearSession() { stopInbox(); pageSession = null; sessionGeneration++; try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
   var state = { staff: null };
 
   function authHeaders(token) {
@@ -70,12 +78,17 @@
     });
   }
   function refreshSession() {
+    if (refreshInFlight) return refreshInFlight;
     var s = loadSession(); if (!s || !s.refresh_token) return Promise.reject(Object.assign(new Error('Your session ended. Sign in again.'), { status: 401 }));
+    var generation = sessionGeneration;
     if (!configured()) return Promise.reject(Object.assign(new Error('Supabase is not configured.'), { status: 401 }));
-    return authFetch('/token?grant_type=refresh_token', { body: { refresh_token: s.refresh_token } }).then(function (d) {
+    refreshInFlight = authFetch('/token?grant_type=refresh_token', { body: { refresh_token: s.refresh_token } }).then(function (d) {
+      if (generation !== sessionGeneration || !loadSession()) throw httpErr(401, 'Your session ended. Sign in again.');
       d.refresh_token = d.refresh_token || s.refresh_token;
       return storeSession(d);
-    }).catch(function (e) { clearSession(); throw e; });
+    }).catch(function (e) { if (generation === sessionGeneration) clearSession(); throw e; })
+      .finally(function () { refreshInFlight = null; });
+    return refreshInFlight;
   }
   function validSession() {
     var s = loadSession();
@@ -144,7 +157,32 @@
     return select('settings', { select: 'key,value' }).then(function (rows) { var m = {}; (rows || []).forEach(function (r) { m[r.key] = r.value; }); return m; });
   }
   function inactiveWa() {
-    return { mode: 'outbox', cloudConfigured: false, webhookConfigured: false, autoConfirmReady: false, tokenMasked: '', tokenSource: 'none', phoneNumberId: '', phoneIdSource: 'none', wabaId: '', wabaIdSource: 'none', appSecretSource: 'none', verifyTokenSource: 'none', langSource: 'none', templateLang: 'en', doctorRecipientConfigured: false, doctorTemplateApproved: false, doctorWhatsapp: '', notifyDoctor: false, autoConfirm: false, remindersEnabled: false, businessNumber: '', graphVersion: 'v21.0', webhookUrl: '/api/whatsapp/webhook', cronSecretConfigured: false, staticHost: true };
+    return Object.assign({ mode: 'outbox', cloudConfigured: false, webhookConfigured: false, autoConfirmReady: false, tokenMasked: '', tokenSource: 'none', phoneNumberId: '', phoneIdSource: 'none', wabaId: '', wabaIdSource: 'none', appSecretSource: 'none', verifyTokenSource: 'none', langSource: 'none', templateLang: 'en', doctorRecipientConfigured: false, doctorTemplateApproved: false, doctorWhatsapp: '', notifyDoctor: false, autoConfirm: false, remindersEnabled: false, businessNumber: '', graphVersion: 'v23.0', webhookUrl: '/api/whatsapp/webhook', cronSecretConfigured: false, staticHost: true }, waConfig || {});
+  }
+  var waConnected = false;
+  var waConfig = null;
+  function whatsappRequest(path, body) {
+    return validSession().then(function (s) {
+      return fetch('/api/whatsapp/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined, cache: 'no-store'
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw httpErr(r.status, d.error || 'WhatsApp service is unavailable.');
+        return d;
+      });
+    });
+  }
+  function waStatus() {
+    return whatsappRequest('status').then(function (d) {
+      waConnected = d.cloudConfigured === true;
+      waConfig = { cloudConfigured: waConnected, webhookConfigured: d.webhookConfigured === true,
+        mode: waConnected ? 'cloud' : 'outbox', fields: d.fields || {}, statusAvailable: true };
+    }, function () {
+      waConnected = false; waConfig = { statusAvailable: false };
+    }).then(inactiveWa);
   }
   function refFor(date) {
     var compact = String(date || istNow().date).replace(/-/g, '').slice(2), chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', tail = '';
@@ -215,9 +253,27 @@
       }).catch(function () { return rows; });
     });
   }
+  function formatNotificationBody(appt, kind, params, body) {
+    if (body) return body;
+    var name = (appt && appt.name) || (params && params[0]) || 'Patient';
+    var ref = (appt && appt.ref) || '';
+    if (kind === 'appointment_received') {
+      return 'Hello ' + name + ', we received your appointment request at Srushti Clinic' + (params && params[2] ? ' for ' + params[2] : '') + (ref ? ' (Ref: ' + ref + ')' : '') + '. We will confirm shortly.';
+    }
+    if (kind === 'appointment_confirmed') {
+      return 'Hello ' + name + ', your appointment at Srushti Clinic is confirmed for ' + ((params && params[1]) || '') + (params && params[2] ? ' at ' + params[2] : '') + (ref ? ' (Ref: ' + ref + ')' : '') + '.';
+    }
+    if (kind === 'appointment_cancelled') {
+      return 'Hello ' + name + ', your Srushti Clinic appointment' + (ref ? ' (' + ref + ')' : '') + (params && params[2] ? ' on ' + params[2] : '') + (params && params[3] ? ' at ' + params[3] : '') + ' has been cancelled.';
+    }
+    if (kind === 'appointment_rescheduled') {
+      return 'Hello ' + name + ', your Srushti Clinic appointment' + (ref ? ' (' + ref + ')' : '') + ' has been rescheduled to ' + ((params && params[2]) || '') + (params && params[3] ? ' at ' + params[3] : '') + '.';
+    }
+    return 'Hello ' + name + ', this is Srushti Clinic.' + (ref ? ' Reference ' + ref + '.' : '');
+  }
   function queueNotification(appt, kind, recipient, params, body) {
-    var tmpl = 'Hello ' + (appt.name || '') + ', this is Srushti Clinic. Reference ' + (appt.ref || '') + '.';
-    return insert('notifications', { appointment_id: appt.id || null, kind: kind, template_params: JSON.stringify(params || []), recipient: recipient || appt.phone || 'clinic', body: body || tmpl, status: 'queued', wa_link: recipient && recipient !== 'clinic' ? 'https://wa.me/91' + cleanPhone(recipient) + '?text=' + encodeURIComponent(body || tmpl) : '', created_at: nowIso() }).catch(function () {});
+    var tmpl = formatNotificationBody(appt, kind, params, body);
+    return insert('notifications', { appointment_id: appt.id || null, kind: kind, template_params: JSON.stringify(params || []), recipient: recipient || appt.phone || 'clinic', body: tmpl, status: 'queued', wa_link: recipient && recipient !== 'clinic' ? 'https://wa.me/91' + cleanPhone(recipient) + '?text=' + encodeURIComponent(tmpl) : '', created_at: nowIso() }).catch(function () {});
   }
   function statsFrom(all, settings) {
     var today = istNow().date, ago = addDays(today, -30), p = dayPolicy(settings || {});
@@ -241,9 +297,9 @@
       outboxQueued: 0, chatToday: 0, delivered: 0
     };
   }
-  function listConversations(limit) {
+  function listConversations(limit, offset) {
     limit = Math.min(200, Math.max(1, parseInt(limit, 10) || 60));
-    return select('staff_chat_summary', { select: '*', order: 'updated_at.desc', limit: limit });
+    return select('staff_chat_summary', { select: '*', order: 'updated_at.desc,id.desc', limit: limit, offset: Math.max(0, parseInt(offset, 10) || 0) });
   }
   function staffFromRow(row) { return { username: row.username || row.email || 'staff', name: row.display_name || row.name || 'Clinic staff', role: row.role || 'doctor', email: row.email || '' }; }
   function loadStaff(email) {
@@ -264,16 +320,23 @@
     var u = new URL(fullUrl, location.origin), p = u.pathname, q = u.searchParams, m;
     try { p = decodeURIComponent(p); } catch (_) {}
     if (p === '/api/admin/me' && method === 'GET') {
-      return validSession().then(loadSessionStaff).then(function (staff) { return { ok: true, staff: staff, wa: inactiveWa() }; });
+      return validSession().then(loadSessionStaff).then(function (staff) {
+        return waStatus().then(function (wa) { return { ok: true, staff: staff, wa: wa }; });
+      });
     }
     if (p === '/api/admin/overview' && method === 'GET') {
       var date = isDateStr(q.get('date')) ? q.get('date') : istNow().date;
-      return Promise.all([settingsMap(), scheduleFor(date), listAppts({ date: date, limit: 100 }), listAppts({ limit: 12 }), listAppts({ all: true }), listConversations(8), select('notifications', { select: '*', status: 'eq.queued', order: 'id.desc', limit: 12 })]).then(function (r) {
+      return Promise.all([settingsMap(), scheduleFor(date), listAppts({ date: date }), listAppts({ limit: 12 }),
+        rest('rpc/clinic_dashboard_counts', { method: 'POST', body: {} }), listConversations(8),
+        select('notifications', { select: '*', status: 'eq.queued', order: 'id.desc', limit: 12 }),
+        select('appointments', { select: 'date,request_type,status', date: 'eq.' + istNow().date }),
+        waStatus()
+      ]).then(function (r) {
         var settings = r[0], schedule = r[1], today = r[2], recent = r[3], all = r[4], convs = r[5], outbox = r[6];
-        var stats = statsFrom(all, settings);
+        var stats = Object.assign(statsFrom(r[7], settings), all || {});
         stats.outboxQueued = outbox.length;
         stats.chatToday = convs.filter(function (c) { return String(c.updated_at || '').slice(0, 10) >= stats.today; }).length;
-        return { ok: true, stats: stats, date: date, schedule: schedule, today: today, recent: recent, outbox: outbox, conversations: convs, whatsapp: inactiveWa(), settings: safeSettings(settings) };
+        return { ok: true, stats: stats, date: date, schedule: schedule, today: today, recent: recent, outbox: outbox, conversations: convs, whatsapp: r[8], settings: safeSettings(settings) };
       });
     }
     if (p === '/api/admin/schedule' && method === 'GET') {
@@ -362,8 +425,9 @@
       return insert('reviews', { author: String(rev.author).slice(0, 80), rating: Math.max(1, Math.min(5, parseInt(rev.rating, 10) || 5)), body: String(rev.body).slice(0, 1200), source: String(rev.source || 'Patient feedback').slice(0, 60), reviewed_on: rev.reviewedOn || '', permission_on_file: 1, permission_ref: String(rev.permissionRef).slice(0, 160), visibility: ['pending', 'published', 'hidden'].indexOf(rev.visibility) >= 0 ? rev.visibility : 'pending', created_at: now2, updated_at: now2 }, true).then(function (row) { return audit('review.create', 'review', row.id, 'permission ref recorded').then(function () { return { ok: true, review: mapReview(row) }; }); });
     }
     if (p === '/api/admin/whatsapp' && method === 'GET') {
-      return select('templates', { select: '*', order: 'id.asc' }).then(function (rows) { return { ok: true, status: inactiveWa(), templates: (rows || []).map(function (t) { return { name: t.name, category: String(t.category || 'UTILITY').toUpperCase(), body: t.body, approved: t.approved ? 1 : 0, edited: t.edited ? 1 : 0, meta_status: t.meta_status || '' }; }) }; });
+      return Promise.all([select('templates', { select: '*', order: 'id.asc' }), waStatus()]).then(function (result) { return { ok: true, status: result[1], templates: (result[0] || []).map(function (t) { return { name: t.name, category: String(t.category || 'UTILITY').toUpperCase(), body: t.body, approved: t.approved ? 1 : 0, edited: t.edited ? 1 : 0, meta_status: t.meta_status || '' }; }) }; });
     }
+    if (p === '/api/admin/whatsapp/verify-live' && method === 'POST') return whatsappRequest('verify', {});
     if (p === '/api/admin/whatsapp' || p.indexOf('/api/admin/whatsapp/') === 0) {
       return Promise.reject(httpErr(501, 'WhatsApp Cloud API credentials and cron jobs need the Node clinic server. On this static host CRM data is live, but Meta sending remains switched off.'));
     }
@@ -394,14 +458,14 @@
     }
     if (p === '/api/admin/outbox' && method === 'GET') {
       var st = q.get('status') || '', per2 = { select: '*', order: 'id.desc', limit: 200 }; if (st) per2.status = 'eq.' + st;
-      return Promise.all([select('notifications', per2), select('appointments', { select: 'id,ref,phone,name' })]).then(function (r) {
+      return Promise.all([select('notifications', per2), select('appointments', { select: 'id,ref,phone,name' }), waStatus()]).then(function (r) {
         var map = {}; r[1].forEach(function (a) { map[a.id] = a; });
         var items = r[0].map(function (n) { var a = map[n.appointment_id] || {}; return Object.assign({}, n, { ref: a.ref || '', appt_phone: a.phone || '', appt_name: a.name || '' }); });
-        return { ok: true, items: items, wa: inactiveWa() };
+        return { ok: true, items: items, wa: r[2] };
       });
     }
     if ((m = /^\/api\/admin\/outbox\/(\d+)\/(sent|send)$/.exec(p)) && method === 'POST') {
-      var nid = Number(m[1]); if (m[2] === 'send') return Promise.reject(httpErr(501, 'WhatsApp Cloud API sending is off on the static host. Open the wa.me draft and mark it sent.'));
+      var nid = Number(m[1]); if (m[2] === 'send') return whatsappRequest('send', { notificationId: nid });
       return patchRows('notifications', 'id=eq.' + nid, { status: 'sent', sent_at: nowIso(), error: '' }).then(function (rows) { return audit('outbox.mark_sent', 'notification', String(nid), '').then(function () { return { ok: true, item: rows[0] || null }; }); });
     }
     if (p === '/api/admin/conversations/by-phone' && method === 'GET') {
@@ -410,12 +474,20 @@
       return select('staff_chat_summary', { select: '*', state: 'ilike.*' + digits + '*', order: 'updated_at.desc', limit: 1 })
         .then(function (rows) { return { ok: true, conversation: rows[0] || null }; });
     }
-    if (p === '/api/admin/conversations' && method === 'GET') return listConversations(q.get('limit')).then(function (rows) { return { ok: true, conversations: rows }; });
+    if (p === '/api/admin/conversations' && method === 'GET') return listConversations(q.get('limit'), q.get('offset')).then(function (rows) { return { ok: true, conversations: rows }; });
     if ((m = /^\/api\/admin\/conversations\/([a-z0-9\-_:]{4,80})$/i.exec(p)) && method === 'GET') {
-      return select('messages', { select: 'id,role,body,appointment_id,created_at', session_id: 'eq.' + m[1], order: 'id.desc', limit: 300 }).then(function (rows) { return { ok: true, sessionId: m[1], messages: (rows || []).reverse() }; });
+      var before = q.get('before');
+      return select('messages', { select: 'id,role,body,appointment_id,source_key,created_at', session_id: 'eq.' + m[1],
+        id: /^\d+$/.test(before || '') ? 'lt.' + before : undefined, order: 'id.desc', limit: 60
+      }).then(function (rows) { return { ok: true, sessionId: m[1], messages: (rows || []).reverse(), hasOlder: rows.length === 60 }; });
     }
     if ((m = /^\/api\/admin\/conversations\/([a-z0-9\-_:]{4,80})\/messages$/i.exec(p)) && method === 'POST') {
       var sid = m[1], text = String(body && body.body || '').trim().slice(0, 2000); if (!text) return Promise.reject(httpErr(400, 'Write a message first.'));
+      if (waConnected && sid.indexOf('phone:') === 0 && body && body.whatsapp) {
+        return whatsappRequest('send', { sessionId: sid, body: text }).then(function () {
+          return { ok: true, message: { role: 'assistant', body: text, created_at: nowIso() } };
+        });
+      }
       var now3 = nowIso();
       return insert('messages', { session_id: sid, role: 'assistant', body: text, staff_reply: true, created_at: now3 }, true).then(function (row) {
         return patchRows('chat_sessions', 'id=eq.' + sid, { updated_at: now3 }).catch(function () {}).then(function () { return audit('conversation.reply', 'session', sid, 'staff reply saved'); }).then(function () { return { ok: true, message: row }; });
@@ -603,6 +675,36 @@
   }
 
   /* ---------- auth API ---------- */
+  function requestPasswordReset(email) {
+    email = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Promise.reject(new Error('Enter a valid staff email address.'));
+    var redirect = location.origin + '/admin';
+    return authFetch('/recover?redirect_to=' + encodeURIComponent(redirect), { method: 'POST', body: { email: email } });
+  }
+  function resetRecoveredPassword(password) {
+    password = String(password || '');
+    if (!recoveryToken) return Promise.reject(new Error('This reset link is invalid or expired. Request a new link.'));
+    if (password.length < 8 || password.length > 200) return Promise.reject(new Error('Use a password between 8 and 200 characters.'));
+    return authFetch('/user', { method: 'PUT', token: recoveryToken, body: { password: password } }).then(function () {
+      recoveryToken = ''; clearSession(); state.staff = null;
+      return { ok: true };
+    });
+  }
+  function signInPassword(email, password) {
+    email = String(email || '').trim().toLowerCase();
+    password = String(password || '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) return Promise.reject(new Error('Enter your staff email and password.'));
+    var generation = sessionGeneration;
+    return authFetch('/token?grant_type=password', { method: 'POST', body: { email: email, password: password } }).then(function (d) {
+      if (generation !== sessionGeneration || document.hidden) throw httpErr(401, 'Session locked. Sign in again.');
+      var s = storeSession(d);
+      if (!s || !s.user || !s.user.email) { clearSession(); throw new Error('Sign-in failed.'); }
+      return loadStaff(s.user.email).then(function (st) {
+        if (st) return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; });
+        return logout().then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list.'); });
+      }).catch(function (e) { clearSession(); state.staff = null; throw e; });
+    });
+  }
   function sendOtp(email) {
     email = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Promise.reject(new Error('Enter a valid email address.'));
@@ -614,16 +716,21 @@
   function verifyOtp(email, token) {
     email = String(email || '').trim().toLowerCase(); token = String(token || '').replace(/\D/g, '');
     if (token.length < 6) return Promise.reject(new Error('Enter the 6-digit code from your email.'));
+    var generation = sessionGeneration;
     return authFetch('/verify', { method: 'POST', body: { type: 'email', email: email, token: token } }).then(function (d) {
+      if (generation !== sessionGeneration || document.hidden) throw httpErr(401, 'Session locked. Sign in again.');
       var s = storeSession(d); if (!s) throw new Error('Sign-in failed. Request a new code.');
       var mail = (s.user && s.user.email) || email;
-      return loadStaff(mail).then(function (st) { if (st) return { ok: true, staff: st, wa: inactiveWa() }; clearSession(); return authFetch('/logout', { method: 'POST', token: s.access_token }).catch(function () {}).then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list. Add the email to the Supabase staff table first.'); }); });
+      return loadStaff(mail).then(function (st) { if (st) return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; }); clearSession(); return authFetch('/logout', { method: 'POST', token: s.access_token }).catch(function () {}).then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list. Add the email to the Supabase staff table first.'); }); });
     });
   }
   function logout() {
-    var s = loadSession(); state.staff = null; clearSession();
+    var s = loadSession(); state.staff = null; waConnected = false; waConfig = null; clearSession();
     if (!s) return Promise.resolve({ ok: true });
-    return authFetch('/logout', { method: 'POST', token: s.access_token }).catch(function () {}).then(function () { return { ok: true }; });
+    var c = cfg();
+    return fetch(c.url + '/auth/v1/logout?scope=local', {
+      method: 'POST', headers: { apikey: c.anonKey, Authorization: 'Bearer ' + s.access_token }, keepalive: true
+    }).catch(function () {}).then(function () { return { ok: true }; });
   }
   async function changePassword(current, next) {
     next = String(next || ''); if (next.length < 8) throw httpErr(422, 'Use a new password of at least 8 characters.');
@@ -642,10 +749,59 @@
     try { var staff = await loadSessionStaff(); return { mode: 'supabase', staff: staff }; } catch (e) { if (e.status === 401) { clearSession(); return { mode: 'supabase', staff: null }; } return { mode: 'supabase', staff: null, error: e && e.message }; }
   }
 
+  function subscribeInbox(onChange) {
+    stopInbox();
+    if (!window.WebSocket || !loadSession()) return;
+    var socket, heartbeat, retry, stopped = false, attempts = 0, ref = 0;
+    var topic = 'realtime:clinic-inbox';
+    function send(event, payload, target) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ topic: target || topic, event: event, payload: payload, ref: String(++ref) }));
+      }
+    }
+    function connect() {
+      var session = loadSession(), c = cfg();
+      if (stopped || !session || document.hidden) return;
+      try { socket = new WebSocket(c.url.replace(/^https:/, 'wss:') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(c.anonKey) + '&vsn=1.0.0'); }
+      catch (_) { schedule(); return; }
+      socket.onopen = function () {
+        send('phx_join', { config: { broadcast: { self: false }, presence: { key: '' },
+          postgres_changes: [{ event: '*', schema: 'public', table: 'messages' }], private: false },
+          access_token: session.access_token });
+        heartbeat = window.setInterval(function () {
+          validSession().then(function (s) { send('access_token', { access_token: s.access_token }); }).catch(function () { if (socket) socket.close(); });
+          send('heartbeat', {}, 'phoenix');
+        }, 25000);
+      };
+      socket.onmessage = function (event) {
+        var data = parse(event.data);
+        if (!data) return;
+        if (data.event === 'phx_reply' && data.payload && data.payload.status === 'ok') attempts = 0;
+        if (data.event === 'postgres_changes') onChange(data.payload?.data?.record?.session_id || '');
+        if (data.event === 'phx_error' || data.event === 'phx_close' ||
+          (data.event === 'phx_reply' && data.payload && data.payload.status === 'error')) socket.close();
+      };
+      socket.onclose = function () { window.clearInterval(heartbeat); if (!stopped) schedule(); };
+      socket.onerror = function () { if (socket) socket.close(); };
+    }
+    function schedule() {
+      if (stopped || document.hidden) return;
+      window.clearTimeout(retry);
+      retry = window.setTimeout(connect, Math.min(60000, 3000 * Math.pow(2, attempts++)));
+    }
+    stopInbox = function () {
+      stopped = true; window.clearInterval(heartbeat); window.clearTimeout(retry);
+      if (socket) { socket.onclose = null; socket.close(); }
+    };
+    connect();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) logout(); });
+  window.addEventListener('pagehide', logout);
   window.CSAdminAPI = {
     mode: 'supabase', configured: configured, saveConfig: saveConfig, resetConfig: resetConfig, cfg: cfg,
-    init: init, sendOtp: sendOtp, verifyOtp: verifyOtp, logout: logout, changePassword: changePassword,
+    init: init, hasRecovery: function () { return !!recoveryToken; }, requestPasswordReset: requestPasswordReset,
+    resetRecoveredPassword: resetRecoveredPassword, signInPassword: signInPassword, sendOtp: sendOtp, verifyOtp: verifyOtp, logout: logout, changePassword: changePassword,
     request: function (method, url, body) { return Promise.resolve().then(function () { return route(method, url, body); }); },
-    upload: upload
+    upload: upload, subscribeInbox: subscribeInbox
   };
 })();

@@ -49,10 +49,41 @@
     }).join('');
   }
 
+  function renderHosted(section, s, webhookUrl) {
+    var fields = s.fields || {};
+    var checks = [
+      ['Supabase server key', 'SUPABASE_SERVICE_ROLE_KEY', 'database'],
+      ['Meta phone number ID', 'WHATSAPP_PHONE_NUMBER_ID', 'phoneId'],
+      ['Meta access token', 'WHATSAPP_ACCESS_TOKEN', 'accessToken'],
+      ['Meta app secret', 'WHATSAPP_APP_SECRET', 'appSecret'],
+      ['Webhook verify token', 'WHATSAPP_VERIFY_TOKEN', 'verifyToken']
+    ];
+    section.innerHTML = '<div class="wa-banner"><strong>' + icon('chat') + ' WhatsApp Cloud API</strong>' +
+      '<span>' + (s.statusAvailable ? 'Server configuration is shown below. Meta delivery requires a successful webhook subscription and a live test.' : 'The server configuration status could not be loaded. Check the deployment and sign in again.') + '</span></div>' +
+      '<div class="wa-status-grid"><div class="wa-status-card"><span>Sending configuration</span><strong>' + (s.cloudConfigured ? 'Present' : 'Incomplete') + '</strong>' + pill(s.cloudConfigured ? 'Configured' : 'Setup needed', !!s.cloudConfigured, !s.cloudConfigured) + '</div>' +
+      '<div class="wa-status-card"><span>Webhook configuration</span><strong>' + (s.webhookConfigured ? 'Present' : 'Incomplete') + '</strong>' + pill(s.webhookConfigured ? 'Configured' : 'Setup needed', !!s.webhookConfigured, !s.webhookConfigured) + '</div></div>' +
+      '<div class="wa-grid"><div class="wa-card"><h3>Server variables</h3><p class="adm-note">Add these privately in Vercel → Project → Settings → Environment Variables → Production, then redeploy.</p><ul class="wa-steps">' +
+      checks.map(function (c) { return '<li><strong>' + esc(c[0]) + '</strong> · <code>' + esc(c[1]) + '</code> ' + pill(!s.statusAvailable ? 'Unknown' : fields[c[2]] ? 'Set' : 'Missing', !!(s.statusAvailable && fields[c[2]]), !!(s.statusAvailable && !fields[c[2]])) + '</li>'; }).join('') +
+      '</ul><button type="button" class="btn btn-ghost btn-sm" data-wa-refresh>Refresh status</button></div>' +
+      '<div class="wa-card"><h3>Meta webhook</h3><p class="adm-note">Set the callback and matching verify token in Meta. Subscribe the business account to <code>messages</code> and, for eligible WhatsApp Business app coexistence, <code>smb_message_echoes</code>.</p>' +
+      '<div class="wa-copy"><code>' + esc(webhookUrl) + '</code><button type="button" class="btn btn-ghost btn-sm" data-wa-copy>Copy URL</button></div>' +
+      '<p class="adm-note">Phone-app sync requires Meta coexistence onboarding. Test with a consenting staff number after setup. Earlier chat history is not imported.</p></div></div>' +
+      '<div class="wa-card"><h3>Live Meta verification</h3><p class="adm-note">Check the configured phone, business account and app subscription with Meta. A real phone-app message is still needed to confirm echo delivery.</p>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-wa-live-verify>Verify live connection</button>' +
+      (state.liveCheck ? '<ul class="wa-steps">' + [
+        ['Phone number', state.liveCheck.phone], ['Business account', state.liveCheck.businessAccount],
+        ['App subscription', state.liveCheck.appSubscription], ['Webhook credentials', state.liveCheck.webhookCredentials],
+        ['Phone-app delivery', state.liveCheck.phoneAppDelivery]
+      ].map(function (row) { return '<li><strong>' + esc(row[0]) + '</strong> · ' + esc(String(row[1] || 'unknown').replace(/_/g, ' ')) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+      '<div class="wa-card wa-templates"><div class="wa-tpl-head-wrap"><h3>Appointment message templates</h3><span class="adm-note">Templates stored in Supabase for WhatsApp appointment automation (read-only here).</span></div>' +
+      '<div class="wa-tpl-list">' + templatesHtml(true) + '</div></div>';
+  }
+
   function render(section) {
     var s = state.status || EMPTY_STATUS;
     var ro = readOnly();
     var webhookUrl = (location.origin || '') + (s.webhookUrl || '/api/whatsapp/webhook');
+    if (ro) { renderHosted(section, s, webhookUrl); return; }
     var phone = s.phoneNumberId || '';
     var envManaged = function (src) { return src === 'env'; };
     var offAttr = ro ? ' disabled' : '';
@@ -118,8 +149,20 @@
   function bind(section) {
     function renderBody() { var b = section.querySelector('.wa-body') || section; render(b); }
     section.addEventListener('click', function (ev) {
-      var btn = ev.target.closest('[data-wa-copy],[data-wa-gen-token],[data-wa-verify],[data-wa-sync],[data-wa-test],[data-tpl-save]');
+      var btn = ev.target.closest('[data-wa-copy],[data-wa-refresh],[data-wa-live-verify],[data-wa-gen-token],[data-wa-verify],[data-wa-sync],[data-wa-test],[data-tpl-save]');
       if (!btn || btn.disabled) return;
+      if (btn.hasAttribute('data-wa-live-verify')) {
+        btn.disabled = true; btn.textContent = 'Checking Meta…';
+        A().post('/api/admin/whatsapp/verify-live', {}).then(function (d) { state.liveCheck = d; renderBody(); })
+          .catch(function (e) { btn.disabled = false; btn.textContent = 'Verify live connection'; toast(e.message || 'Verification failed.', true); });
+        return;
+      }
+      if (btn.hasAttribute('data-wa-refresh')) {
+        btn.disabled = true;
+        A().get('/api/admin/whatsapp').then(function (d) { state.status = d.status || EMPTY_STATUS; renderBody(); })
+          .catch(function (e) { btn.disabled = false; toast(e.message || 'Could not refresh status.', true); });
+        return;
+      }
       if (btn.hasAttribute('data-wa-copy')) {
         var url = (location.origin || '') + ((state.status && state.status.webhookUrl) || '/api/whatsapp/webhook');
         var done = function () { toast('Webhook URL copied.'); };
