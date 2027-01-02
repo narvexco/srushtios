@@ -59,7 +59,8 @@ export async function POST(request) {
     let response;
     try {
       response = await fetch('https://graph.facebook.com/' + version + '/' + encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID) + '/messages', {
-        method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + accessToken(), 'Content-Type': 'application/json' },
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+        headers: { Authorization: 'Bearer ' + accessToken(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, ...payload })
       });
     } catch (_) {

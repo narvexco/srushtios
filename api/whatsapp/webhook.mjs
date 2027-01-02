@@ -1,7 +1,9 @@
 import { equalSecret, validSignature, messageText, recordMessage, reply, db, databaseKey } from '../../lib/whatsapp.mjs';
 import { rateLimit, clientIp } from '../../lib/redis.mjs';
 
-export function GET(request) {
+export async function GET(request) {
+  const rl = await rateLimit('wa:webhook-get:' + clientIp(request), 60, 60);
+  if (!rl.allowed) return reply({ error: 'Too many requests.' }, 429);
   const q = new URL(request.url).searchParams;
   if (q.get('hub.mode') === 'subscribe' && equalSecret(q.get('hub.verify_token'), process.env.WHATSAPP_VERIFY_TOKEN)) {
     return new Response(q.get('hub.challenge') || '', { headers: { 'Cache-Control': 'no-store' } });

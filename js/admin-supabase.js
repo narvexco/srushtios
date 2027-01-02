@@ -488,7 +488,12 @@
     if (p === '/api/admin/templates/' || p.indexOf('/api/admin/templates/') === 0) return Promise.reject(httpErr(501, 'Template wording is read-only on the static host. Run the Node clinic server to edit templates.'));
     if (p === '/api/admin/profile' && method === 'PUT') {
       var fields = { name: 'doctor_profile_name', degree: 'doctor_profile_degree', specialization: 'doctor_profile_specialization', experience: 'doctor_profile_experience', qualifications: 'doctor_profile_qualifications', focusAreas: 'doctor_profile_focus_areas', bio: 'doctor_profile_bio', approach: 'doctor_profile_approach', googleProfileUrl: 'google_profile_url' };
-      var rows = []; Object.keys(fields).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(body || {}, k)) rows.push({ key: fields[k], value: String(body[k] || '').slice(0, 1800) }); });
+      var rows = []; Object.keys(fields).forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(body || {}, k)) return;
+        var val = String(body[k] || '').slice(0, 1800);
+        if (k === 'googleProfileUrl' && val && !/^https:\/\//i.test(val.trim())) throw httpErr(422, 'Google Business Profile link must start with https://');
+        rows.push({ key: fields[k], value: val });
+      });
       if (!rows.length) return Promise.reject(httpErr(422, 'Nothing to update.'));
       return upsert('settings', rows, 'key').then(function () { return audit('profile.update', 'doctor_profile', '', rows.map(function (r) { return r.key; }).join(', ')); }).then(settingsMap).then(function (s) { return { ok: true, profile: doctorProfile(s) }; });
     }

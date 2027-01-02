@@ -11,9 +11,9 @@ process.env.WHATSAPP_PHONE_NUMBER_ID = '12345';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-server-key';
 
 test('webhook challenge requires the configured token', async () => {
-  const good = GET(new Request('https://example.test/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=42'));
+  const good = await GET(new Request('https://example.test/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=42'));
   assert.equal(await good.text(), '42');
-  assert.equal(GET(new Request('https://example.test/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong')).status, 403);
+  assert.equal((await GET(new Request('https://example.test/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong'))).status, 403);
 });
 test('signed inbound messages are stored and unsigned requests rejected', async () => {
   const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: {
