@@ -14,46 +14,108 @@
   function toArray(list) { return Array.prototype.slice.call(list || []); }
 
   /* ======================================================================
-     Shared light system (film light picker + closing light bars)
+     Unified ambient palette + realistic moving particle field
      ====================================================================== */
-  var LIGHTS = {
-    golden: { name: 'Golden' },
-    rose: { name: 'Rose' },
-    aqua: { name: 'Aqua' },
-    moon: { name: 'Moon' },
-    sage: { name: 'Sage' }
-  };
+  root.setAttribute('data-light', 'pearl');
+  try { localStorage.removeItem('cs-light'); } catch (e) {}
 
-  function applyLight(key, persist) {
-    if (!LIGHTS[key]) key = 'moon';
-    root.setAttribute('data-light', key);
-    var label = doc.getElementById('glowLightName');
-    if (label) label.textContent = LIGHTS[key].name;
-    var btns = doc.querySelectorAll('[data-light-btn]');
-    for (var i = 0; i < btns.length; i++) {
-      var on = btns[i].getAttribute('data-light-btn') === key;
-      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  function initParticles(canvas) {
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var host = canvas.parentElement || canvas;
+    var width = 0, height = 0, dpr = Math.min(2, win.devicePixelRatio || 1);
+    var particles = [], rafId = 0, visible = false;
+    var pointerX = 0, pointerY = 0, targetX = 0, targetY = 0;
+
+    function spawn(randomY) {
+      var layer = Math.random();
+      var depth = layer < 0.5 ? 0.45 : layer < 0.85 ? 0.8 : 1.25;
+      var radius = depth < 0.6 ? 0.9 + Math.random() * 1.4
+        : depth < 1.0 ? 1.8 + Math.random() * 2.4
+        : 3.2 + Math.random() * 3.8;
+      var warm = Math.random() > 0.72;
+      return {
+        x: Math.random() * (width || 1200),
+        y: randomY ? Math.random() * (height || 700) : (height || 700) + radius * 3,
+        r: radius,
+        d: depth,
+        vx: (Math.random() - 0.5) * 0.16 * depth,
+        vy: -(0.14 + Math.random() * 0.28) * depth,
+        phase: Math.random() * Math.PI * 2,
+        sway: (0.18 + Math.random() * 0.35) * depth,
+        twinkle: 0.008 + Math.random() * 0.016,
+        alpha: depth < 0.6 ? 0.18 + Math.random() * 0.2 : depth < 1.0 ? 0.28 + Math.random() * 0.24 : 0.18 + Math.random() * 0.18,
+        rgb: warm ? '234,244,232' : '111,190,158'
+      };
     }
-    if (persist) {
-      try { localStorage.setItem('cs-light', key); } catch (e) {}
+
+    function resize() {
+      var rect = host.getBoundingClientRect();
+      width = Math.max(1, Math.round(rect.width));
+      height = Math.max(1, Math.round(rect.height));
+      dpr = Math.min(2, win.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var count = Math.min(88, Math.max(30, Math.round((width * height) / 14500)));
+      particles = [];
+      for (var i = 0; i < count; i++) particles.push(spawn(true));
+    }
+
+    function drawFrame(t) {
+      ctx.clearRect(0, 0, width, height);
+      pointerX += (targetX - pointerX) * 0.04;
+      pointerY += (targetY - pointerY) * 0.04;
+      for (var i = 0; i < particles.length; i++) {
+        var p = particles[i];
+        p.phase += p.twinkle;
+        p.x += p.vx + Math.sin(p.phase) * p.sway * 0.22;
+        p.y += p.vy;
+        if (p.y < -p.r * 5) particles[i] = spawn(false);
+        else if (p.x < -p.r * 5) p.x = width + p.r * 4;
+        else if (p.x > width + p.r * 5) p.x = -p.r * 4;
+        var px = p.x + pointerX * 18 * p.d;
+        var py = p.y + pointerY * 12 * p.d;
+        var glowAlpha = p.alpha * (0.72 + 0.28 * Math.sin(p.phase * 1.7 + t * 0.0004));
+        var g = ctx.createRadialGradient(px, py, 0, px, py, p.r * 3.4);
+        g.addColorStop(0, 'rgba(' + p.rgb + ',' + glowAlpha.toFixed(3) + ')');
+        g.addColorStop(0.35, 'rgba(' + p.rgb + ',' + (glowAlpha * 0.36).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(' + p.rgb + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (visible && !reduced) rafId = win.requestAnimationFrame(drawFrame);
+      else rafId = 0;
+    }
+
+    function start() {
+      if (!visible || reduced || rafId) return;
+      rafId = win.requestAnimationFrame(drawFrame);
+    }
+
+    resize();
+    drawFrame(0);
+    win.addEventListener('resize', resize, { passive: true });
+    win.addEventListener('pointermove', function (e) {
+      targetX = (e.clientX / Math.max(1, win.innerWidth) - 0.5) * 2;
+      targetY = (e.clientY / Math.max(1, win.innerHeight) - 0.5) * 2;
+    }, { passive: true });
+    if ('IntersectionObserver' in win) {
+      new IntersectionObserver(function (entries) {
+        visible = entries.some(function (en) { return en.isIntersecting; });
+        if (visible) start();
+      }, { rootMargin: '80px' }).observe(host);
+    } else {
+      visible = true;
+      start();
     }
   }
 
-  var savedLight = null;
-  try { savedLight = localStorage.getItem('cs-light'); } catch (e) {}
-  applyLight(savedLight || 'moon', false);
-
-  doc.addEventListener('click', function (event) {
-    var btn = event.target && event.target.closest ? event.target.closest('[data-light-btn]') : null;
-    if (!btn) return;
-    applyLight(btn.getAttribute('data-light-btn'), true);
-    var sticky = doc.getElementById('filmSticky');
-    if (sticky) {
-      sticky.classList.remove('is-flash');
-      void sticky.offsetWidth;
-      sticky.classList.add('is-flash');
-    }
-  });
+  initParticles(doc.getElementById('filmParticles'));
+  initParticles(doc.getElementById('glowParticles'));
 
   /* ======================================================================
      1. Film — pinned cross-fading shots
@@ -64,7 +126,7 @@
     shots: toArray(doc.querySelectorAll('[data-film-shot]')),
     caps: toArray(doc.querySelectorAll('[data-film-caption]')),
     count: doc.getElementById('filmCount'),
-    total: 5,
+    total: 4,
     active: -1
   };
 

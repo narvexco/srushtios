@@ -11,32 +11,25 @@
   --font-clock: "Michroma", "Geist", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* ---------- Shared light palette (selected in the film or closing CTA) ---------- */
+/* ---------- Unified clinic ambient palette (Emerald Pearl) ---------- */
 :root,
-html[data-light="moon"] {
-  --light-1: #cfe0ff;
-  --light-2: #7d97ff;
-  --light-glow: rgba(125, 151, 255, 0.5);
+html[data-light] {
+  --light-1: #dff3ea;
+  --light-2: #6fbe9e;
+  --light-glow: rgba(111, 190, 158, 0.36);
 }
-html[data-light="golden"] {
-  --light-1: #ffe0a3;
-  --light-2: #ff9b4a;
-  --light-glow: rgba(255, 155, 74, 0.5);
+.ambient-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  mix-blend-mode: screen;
 }
-html[data-light="rose"] {
-  --light-1: #ffc2d6;
-  --light-2: #ff5d93;
-  --light-glow: rgba(255, 93, 147, 0.5);
-}
-html[data-light="aqua"] {
-  --light-1: #b6f0ff;
-  --light-2: #3aa8ff;
-  --light-glow: rgba(58, 168, 255, 0.5);
-}
-html[data-light="sage"] {
-  --light-1: #d8f7e2;
-  --light-2: #58c18f;
-  --light-glow: rgba(88, 193, 143, 0.5);
+.glow-inner--clean {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
 }
 
 /* ==========================================================================
