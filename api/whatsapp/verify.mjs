@@ -1,4 +1,5 @@
 import { accessToken, configurationStatus, staffToken, reply } from '../../lib/whatsapp.mjs';
+import { cacheGet, cacheSet, rateLimit, clientIp } from '../../lib/redis.mjs';
 
 // Read-only checks against Meta. Never return tokens or raw Graph error bodies.
 export async function verifyMeta() {
@@ -34,6 +35,12 @@ export async function verifyMeta() {
 }
 
 export async function POST(request) {
+  const rl = await rateLimit('wa:verify:' + clientIp(request), 12, 60);
+  if (!rl.allowed) return reply({ error: 'Too many verification attempts. Please wait a minute.' }, 429);
   if (!await staffToken(request)) return reply({ error: 'Staff sign-in required.' }, 401);
-  return reply(await verifyMeta());
+  const cached = await cacheGet('wa:verify:v1');
+  if (cached) return reply(cached);
+  const result = await verifyMeta();
+  await cacheSet('wa:verify:v1', result, 45);
+  return reply(result);
 }

@@ -10,6 +10,29 @@
   var recoveryToken = window.__clinicRecoveryToken || '';
   delete window.__clinicRecoveryToken;
   var IST_OFFSET = 330 * 60000;
+  var LOGIN_LIMIT_KEY = 'cs-login-attempts';
+  function checkLoginLimit() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(LOGIN_LIMIT_KEY) || '{}');
+      if (d.until && d.until > Date.now()) {
+        var wait = Math.max(1, Math.ceil((d.until - Date.now()) / 1000));
+        throw new Error('Too many failed sign-in attempts. Please wait ' + wait + ' seconds and try again.');
+      }
+    } catch (e) { if (e && /Too many failed/.test(e.message)) throw e; }
+  }
+  function noteLoginFailure() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(LOGIN_LIMIT_KEY) || '{}');
+      var count = (d.until && d.until <= Date.now() ? 0 : Number(d.count || 0)) + 1;
+      sessionStorage.setItem(LOGIN_LIMIT_KEY, JSON.stringify({ count: count, until: count >= 5 ? Date.now() + 60000 : 0 }));
+    } catch (_) {}
+  }
+  function clearLoginFailures() {
+    try { sessionStorage.removeItem(LOGIN_LIMIT_KEY); } catch (_) {}
+  }
+  function safeSearch(v) {
+    return String(v || '').replace(/[(),*%.\\"'`;]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
 
   function baseCfg() { return window.CS_SUPABASE_CONFIG || {}; }
   function cleanUrl(v) { return String(v || '').trim().replace(/\/+$/, ''); }
@@ -241,7 +264,7 @@
     var per = { select: '*', order: 'date.desc,time.desc', limit: 200 };
     if (params.status) per.status = 'eq.' + params.status;
     if (params.date) per.date = 'eq.' + params.date;
-    if (params.q) { var q = String(params.q).replace(/[(),]/g, ' ').slice(0, 40); per.or = '(name.ilike.*' + q + '*,phone.ilike.*' + q + '*,ref.ilike.*' + q + '*,availability.ilike.*' + q + '*)'; }
+    if (params.q) { var q = safeSearch(params.q); if (q) per.or = '(name.ilike.*' + q + '*,phone.ilike.*' + q + '*,ref.ilike.*' + q + '*,availability.ilike.*' + q + '*)'; }
     if (params.all) delete per.limit;
     return select('appointments', per).then(function (rows) {
       if (!rows.length) return rows;
@@ -391,7 +414,7 @@
     }
     if (p === '/api/admin/patients' && method === 'GET') {
       var per = { select: '*', order: 'updated_at.desc', limit: 100 };
-      var qq = String(q.get('q') || '').trim().slice(0, 40).replace(/[(),]/g, ' ');
+      var qq = safeSearch(q.get('q'));
       if (qq) per.or = '(name.ilike.*' + qq + '*,phone.ilike.*' + qq + '*)';
       return select('patients', per).then(function (rows) { return { ok: true, patients: rows }; });
     }
@@ -483,8 +506,8 @@
       return upsert('slot_blocks', { date: body.date, time: body.time, reason: String(body.reason || 'Blocked').slice(0, 120), created_at: nowIso() }, 'date,time').then(function () { return audit('slot.block', 'slot', body.date + ' ' + body.time, body.reason || ''); }).then(function () { return scheduleFor(body.date); }).then(function (sch) { return { ok: true, schedule: sch }; });
     }
     if (p === '/api/admin/slots/block' && method === 'DELETE') {
-      var bd = q.get('date'), bt = q.get('time'); if (!bd || !bt) return Promise.reject(httpErr(400, 'date + time required'));
-      return removeRows('slot_blocks', 'date=eq.' + bd + '&time=eq.' + bt).then(function () { return audit('slot.unblock', 'slot', bd + ' ' + bt, ''); }).then(function () { return scheduleFor(bd); }).then(function (sch) { return { ok: true, schedule: sch }; });
+      var bd = q.get('date'), bt = q.get('time'); if (!isDateStr(bd) || !/^\d{2}:\d{2}$/.test(bt || '')) return Promise.reject(httpErr(400, 'date + time required'));
+      return removeRows('slot_blocks', 'date=eq.' + encodeURIComponent(bd) + '&time=eq.' + encodeURIComponent(bt)).then(function () { return audit('slot.unblock', 'slot', bd + ' ' + bt, ''); }).then(function () { return scheduleFor(bd); }).then(function (sch) { return { ok: true, schedule: sch }; });
     }
     if (p === '/api/admin/outbox' && method === 'GET') {
       var st = q.get('status') || '', per2 = { select: '*', order: 'id.desc', limit: 200 }; if (st) per2.status = 'eq.' + st;
@@ -724,6 +747,7 @@
     });
   }
   function signInPassword(email, password) {
+    try { checkLoginLimit(); } catch (e) { return Promise.reject(e); }
     email = String(email || '').trim().toLowerCase();
     password = String(password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !password) return Promise.reject(new Error('Enter your staff email and password.'));
@@ -733,10 +757,10 @@
       var s = storeSession(d);
       if (!s || !s.user || !s.user.email) { clearSession(); throw new Error('Sign-in failed.'); }
       return loadStaff(s.user.email).then(function (st) {
-        if (st) return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; });
+        if (st) { clearLoginFailures(); return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; }); }
         return logout().then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list.'); });
       }).catch(function (e) { clearSession(); state.staff = null; throw e; });
-    });
+    }).catch(function (e) { noteLoginFailure(); throw e; });
   }
   function sendOtp(email) {
     email = String(email || '').trim().toLowerCase();
@@ -747,6 +771,7 @@
     });
   }
   function verifyOtp(email, token) {
+    try { checkLoginLimit(); } catch (e) { return Promise.reject(e); }
     email = String(email || '').trim().toLowerCase(); token = String(token || '').replace(/\D/g, '');
     if (token.length < 6) return Promise.reject(new Error('Enter the 6-digit code from your email.'));
     var generation = sessionGeneration;
@@ -754,8 +779,8 @@
       if (generation !== sessionGeneration || document.hidden) throw httpErr(401, 'Session locked. Sign in again.');
       var s = storeSession(d); if (!s) throw new Error('Sign-in failed. Request a new code.');
       var mail = (s.user && s.user.email) || email;
-      return loadStaff(mail).then(function (st) { if (st) return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; }); clearSession(); return authFetch('/logout', { method: 'POST', token: s.access_token }).catch(function () {}).then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list. Add the email to the Supabase staff table first.'); }); });
-    });
+      return loadStaff(mail).then(function (st) { if (st) { clearLoginFailures(); return waStatus().then(function (wa) { return { ok: true, staff: st, wa: wa }; }); } clearSession(); return authFetch('/logout', { method: 'POST', token: s.access_token }).catch(function () {}).then(function () { throw httpErr(403, 'This email is not on the clinic staff allow-list. Add the email to the Supabase staff table first.'); }); });
+    }).catch(function (e) { noteLoginFailure(); throw e; });
   }
   function logout() {
     var s = loadSession(); state.staff = null; waConnected = false; waConfig = null; clearSession();

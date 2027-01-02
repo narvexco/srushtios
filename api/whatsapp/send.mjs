@@ -1,6 +1,9 @@
 import { configured, accessToken, staffToken, db, recordMessage, reply } from '../../lib/whatsapp.mjs';
+import { rateLimit, clientIp } from '../../lib/redis.mjs';
 
 export async function POST(request) {
+  const rl = await rateLimit('wa:send:' + clientIp(request), 30, 60);
+  if (!rl.allowed) return reply({ error: 'Rate limit reached. Please wait a moment.' }, 429);
   if (!configured()) return reply({ error: 'WhatsApp Cloud API is not configured.' }, 503);
   const token = await staffToken(request);
   if (!token) return reply({ error: 'Staff sign-in required.' }, 401);

@@ -1,4 +1,5 @@
 import { equalSecret, validSignature, messageText, recordMessage, reply, db, databaseKey } from '../../lib/whatsapp.mjs';
+import { rateLimit, clientIp } from '../../lib/redis.mjs';
 
 export function GET(request) {
   const q = new URL(request.url).searchParams;
@@ -9,6 +10,8 @@ export function GET(request) {
 }
 
 export async function POST(request) {
+  const rl = await rateLimit('wa:webhook:' + clientIp(request), 120, 60);
+  if (!rl.allowed) return reply({ error: 'Too many requests.' }, 429);
   if (!process.env.WHATSAPP_APP_SECRET || !process.env.WHATSAPP_PHONE_NUMBER_ID || !databaseKey())
     return reply({ error: 'Webhook is not configured.' }, 503);
   if (Number(request.headers.get('content-length') || 0) > 1048576) return reply({ error: 'Payload too large.' }, 413);
