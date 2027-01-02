@@ -269,11 +269,26 @@
     if (kind === 'appointment_rescheduled') {
       return 'Hello ' + name + ', your Srushti Clinic appointment' + (ref ? ' (' + ref + ')' : '') + ' has been rescheduled to ' + ((params && params[2]) || '') + (params && params[3] ? ' at ' + params[3] : '') + '.';
     }
+    if (kind === 'feedback_request') {
+      var reviewUrl = params && params[1] ? String(params[1]).trim() : '';
+      return 'Hello ' + name + ', thank you for visiting Srushti Clinic today. We would truly appreciate your feedback!' + (reviewUrl ? ' Please share your experience on Google: ' + reviewUrl : ' Simply reply here with your feedback.');
+    }
     return 'Hello ' + name + ', this is Srushti Clinic.' + (ref ? ' Reference ' + ref + '.' : '');
   }
   function queueNotification(appt, kind, recipient, params, body) {
     var tmpl = formatNotificationBody(appt, kind, params, body);
-    return insert('notifications', { appointment_id: appt.id || null, kind: kind, template_params: JSON.stringify(params || []), recipient: recipient || appt.phone || 'clinic', body: tmpl, status: 'queued', wa_link: recipient && recipient !== 'clinic' ? 'https://wa.me/91' + cleanPhone(recipient) + '?text=' + encodeURIComponent(tmpl) : '', created_at: nowIso() }).catch(function () {});
+    return insert('notifications', { appointment_id: appt.id || null, kind: kind, template_params: JSON.stringify(params || []), recipient: recipient || appt.phone || 'clinic', body: tmpl, status: 'queued', wa_link: recipient && recipient !== 'clinic' ? 'https://wa.me/91' + cleanPhone(recipient) + '?text=' + encodeURIComponent(tmpl) : '', created_at: nowIso() }, true).catch(function () { return null; });
+  }
+  function autoQueueReviewRequest(appt) {
+    return settingsMap().then(function (s) {
+      var reviewUrl = String((s && s.google_review_url) || '').trim();
+      var params = reviewUrl ? [appt.name, reviewUrl] : [appt.name];
+      return queueNotification(appt, 'feedback_request', appt.phone, params).then(function (row) {
+        if (row && row.id && waConnected && reviewUrl) {
+          return whatsappRequest('send', { notificationId: row.id }).catch(function () {});
+        }
+      });
+    }).catch(function () {});
   }
   function statsFrom(all, settings) {
     var today = istNow().date, ago = addDays(today, -30), p = dayPolicy(settings || {});
@@ -566,6 +581,7 @@
         if (note !== cur.notes) jobs.push(audit('appointment.notes', 'appointment', cur.ref, ''));
         if (statusChanged && status === 'confirmed') jobs.push(queueNotification(cur, 'appointment_confirmed', cur.phone, [cur.name, prettyDate(nd), fmt12(parseHM(nt)), cur.ref]));
         if (statusChanged && status === 'cancelled') jobs.push(queueNotification(cur, 'appointment_cancelled', cur.phone, [cur.name, cur.ref, prettyDate(nd), fmt12(parseHM(nt))]));
+        if (statusChanged && status === 'visited') jobs.push(autoQueueReviewRequest(cur));
         if (moved && cur.request_type !== 'availability') jobs.push(queueNotification(cur, 'appointment_rescheduled', cur.phone, [cur.name, cur.ref, prettyDate(nd), fmt12(parseHM(nt))]));
         return Promise.all(jobs);
       }).then(function () { return select('appointments', { select: '*', id: 'eq.' + id }); }).then(function (rows) { return { ok: true, appointment: rows[0], notifications: [] }; });

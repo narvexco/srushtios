@@ -1423,7 +1423,7 @@
     { name: 'appointment_cancelled', category: 'utility', title: 'Appointment cancelled', body: 'Hello {{1}}, your appointment {{2}} for {{3}} at {{4}} has been cancelled. Message us to book a new slot.' },
     { name: 'aftercare_general', category: 'utility', title: 'Aftercare advice', body: 'Hello {{1}}, gentle aftercare advice for today: keep the area clean and avoid touching it. Contact the clinic on WhatsApp if you notice anything unusual.' },
     { name: 'next_sitting_reminder', category: 'utility', title: 'Next sitting reminder', body: 'Hello {{1}}, it is time to plan your next sitting ({{2}}). Reply BOOK to choose a slot.' },
-    { name: 'feedback_request', category: 'utility', title: 'Feedback request', body: 'Hello {{1}}, thank you for visiting Srushti Clinic. We would value your feedback. Reply with your experience - we only publish reviews with your written permission.' },
+    { name: 'feedback_request', category: 'utility', title: 'Google review & feedback request', body: 'Hello {{1}}, thank you for visiting Srushti Clinic today. We would truly appreciate your feedback! Please share your experience on Google: {{2}}' },
     { name: 'doctor_new_booking', category: 'utility', title: 'Doctor new-booking alert', body: 'New appointment request {{1}} from {{2}} (+91 {{3}}). Concern: {{4}}. Requested availability or time: {{5}}. Source: {{6}}. Please review and confirm in the clinic desk.' }
   ];
   function groupCampaigns(items) {
@@ -1720,7 +1720,7 @@
     patch('/api/admin/appointments/' + encodeURIComponent(id), { status: next }).then(function () {
       var msg = next === 'confirmed' ? 'Checked in — patient moved to the waiting room.'
         : next === 'in_consult' ? 'Patient called in — now in consult.'
-        : next === 'visited' ? 'Visit finished — marked as seen.' : 'Appointment updated.';
+        : next === 'visited' ? (state.wa && state.wa.cloudConfigured ? 'Visit finished — Google review request sent on WhatsApp.' : 'Visit finished — Google review request queued in Inbox & Campaigns.') : 'Appointment updated.';
       showToast(msg);
       if (state.tab === 'overview') loadOverview(); else loadTab(state.tab);
     }).catch(function (e) { showToast(e.message, true); if (button) button.disabled = false; });
