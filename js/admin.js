@@ -225,7 +225,7 @@
     $('#forgotPasswordPanel').hidden = true;
     $('#resetPasswordPanel').hidden = true;
     $('#forgotNotice').hidden = true;
-    $('#otpShowSetupBtn').hidden = false;
+    $('#otpShowSetupBtn').hidden = true;
     var code = $('#loginOtpCode'); if (code) code.value = '';
     stopResendTimer();
     var resend = $('#loginResendBtn'); if (resend) { resend.disabled = false; resend.textContent = 'Resend code'; }
@@ -2253,7 +2253,7 @@
   }
   if (usePasswordBtn) usePasswordBtn.addEventListener('click', function () { switchSignInMethod(false); });
   var otpSetupBtn = $('#otpShowSetupBtn');
-  if (otpSetupBtn) otpSetupBtn.addEventListener('click', function () { showLogin('', 'setup'); });
+  if (otpSetupBtn) otpSetupBtn.hidden = true;
   var setupBackBtn = $('#setupBackBtn');
   if (setupBackBtn) setupBackBtn.addEventListener('click', function () { showLogin('', 'otp'); });
   var supabaseResetBtn = $('#supabaseResetBtn');
